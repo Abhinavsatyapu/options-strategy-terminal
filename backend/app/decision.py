@@ -53,7 +53,7 @@ RULEBOOK = {
         ("Basket distance", "≈ 1.2% of price, rounded to a round number.", "median 1.24%"),
     ],
     "interpretation": [
-        ("Target distance", "Search short strikes between 0.6σ and 1.4σ of the expiry move; the sheet records distances but not the IV behind them."),
+        ("Target distance", "Short strikes placed inside the distances the PDF used: per ticker (e.g. HOOD +6.3–9.6% / −5.0–5.5%) or the PDF-wide 4.4–9.1% / 4.2–9.0%, preferring the ticker's median."),
         ("Debit long strike", "Listed strike nearest spot (sheet median +0.3% OTM)."),
         ("Credit wing", "Wing width 0.33–1.0× the debit width, picked so the credit pays 68–98% of the debit."),
         ("Bull vs bear", "Not stated in the sheet (22 bull / 10 bear). Both are built; the higher-scoring one is chosen, trend shown as context."),

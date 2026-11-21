@@ -3,120 +3,200 @@
   "rows": 3,
   "bull_rows": 1,
   "bear_rows": 2,
-  "up_pct": 0.056179775280898875,
-  "down_pct": 0.07127429805615551,
+  "up_pct": 0.0562,
+  "down_pct": 0.0713,
   "basket_distance": 1,
   "total_baskets": 6,
   "mm_reserve": -30,
   "dte": 4,
-  "investment": 18989
+  "investment": 18989,
+  "up_range": [
+   0.0475,
+   0.0918
+  ],
+  "down_range": [
+   0.0689,
+   0.0787
+  ]
  },
  "CRCL": {
   "rows": 15,
   "bull_rows": 11,
   "bear_rows": 4,
-  "up_pct": 0.0680984808800419,
-  "down_pct": 0.07514450867052024,
+  "up_pct": 0.0681,
+  "down_pct": 0.0751,
   "basket_distance": 1,
   "total_baskets": 5,
   "mm_reserve": -80,
   "dte": 4,
-  "investment": 15650
+  "investment": 15650,
+  "up_range": [
+   0.0442,
+   0.0983
+  ],
+  "down_range": [
+   0.0576,
+   0.0841
+  ]
  },
  "NBIS": {
   "rows": 19,
   "bull_rows": 11,
   "bear_rows": 8,
-  "up_pct": 0.08843449376644666,
-  "down_pct": 0.06846473029045644,
+  "up_pct": 0.0884,
+  "down_pct": 0.0685,
   "basket_distance": 4,
   "total_baskets": 12,
   "mm_reserve": -60,
   "dte": 8,
-  "investment": 18510
+  "investment": 18510,
+  "up_range": [
+   0.0465,
+   0.1395
+  ],
+  "down_range": [
+   0.038,
+   0.1204
+  ]
  },
  "PLTR": {
   "rows": 8,
   "bull_rows": 2,
   "bear_rows": 6,
-  "up_pct": 0.05690636316606311,
-  "down_pct": 0.06413179797058488,
+  "up_pct": 0.0569,
+  "down_pct": 0.0641,
   "basket_distance": 2.0,
   "total_baskets": 3.0,
   "mm_reserve": -50.0,
   "dte": 7.0,
-  "investment": 19300.0
+  "investment": 19300.0,
+  "up_range": [
+   0.0411,
+   0.057
+  ],
+  "down_range": [
+   0.044,
+   0.0731
+  ]
  },
  "BE": {
   "rows": 14,
   "bull_rows": 8,
   "bear_rows": 6,
-  "up_pct": 0.07139636254321359,
-  "down_pct": 0.07891176912670976,
+  "up_pct": 0.0714,
+  "down_pct": 0.0789,
   "basket_distance": 3.0,
   "total_baskets": 6.0,
   "mm_reserve": -80.0,
   "dte": 4.0,
-  "investment": 20330.0
+  "investment": 20330.0,
+  "up_range": [
+   0.0359,
+   0.1066
+  ],
+  "down_range": [
+   0.0477,
+   0.0945
+  ]
  },
  "INTC": {
   "rows": 2,
   "bull_rows": 2,
   "bear_rows": 0,
-  "up_pct": 0.059322033898305086,
-  "down_pct": 0.0423728813559322,
+  "up_pct": 0.0593,
+  "down_pct": 0.0424,
   "basket_distance": 2.0,
   "total_baskets": 8.0,
   "mm_reserve": -50.0,
   "dte": 2.0,
-  "investment": 18900.0
+  "investment": 18900.0,
+  "up_range": [
+   0.0593,
+   0.0593
+  ],
+  "down_range": [
+   0.0424,
+   0.0424
+  ]
  },
  "HOOD": {
   "rows": 8,
   "bull_rows": 8,
   "bear_rows": 0,
-  "up_pct": 0.06699015352170318,
-  "down_pct": 0.053028494024079026,
+  "up_pct": 0.067,
+  "down_pct": 0.053,
   "basket_distance": 2.0,
   "total_baskets": 6.0,
   "mm_reserve": -50.0,
   "dte": 7.5,
-  "investment": 18600.0
+  "investment": 18600.0,
+  "up_range": [
+   0.0633,
+   0.0829
+  ],
+  "down_range": [
+   0.0508,
+   0.0659
+  ]
  },
  "SPCX": {
   "rows": 3,
   "bull_rows": 3,
   "bear_rows": 0,
-  "up_pct": 0.06457862447529868,
-  "down_pct": 0.05812076202776881,
+  "up_pct": 0.0646,
+  "down_pct": 0.0581,
   "basket_distance": 2,
   "total_baskets": 8,
   "mm_reserve": -150,
   "dte": 8,
-  "investment": 14480
+  "investment": 14480,
+  "up_range": [
+   0.0646,
+   0.067
+  ],
+  "down_range": [
+   0.0469,
+   0.0581
+  ]
  },
  "MSTR": {
   "rows": 5,
   "bull_rows": 2,
   "bear_rows": 3,
-  "up_pct": 0.03654748126941585,
-  "down_pct": 0.03959310470853384,
+  "up_pct": 0.0365,
+  "down_pct": 0.0396,
   "basket_distance": 3,
   "total_baskets": 2,
   "mm_reserve": -50,
   "dte": 2,
-  "investment": 17565.0
+  "investment": 17565.0,
+  "up_range": [
+   0.0365,
+   0.0893
+  ],
+  "down_range": [
+   0.0396,
+   0.0643
+  ]
  },
  "AMD": {
   "rows": 1,
   "bull_rows": 1,
   "bear_rows": 0,
-  "up_pct": 0.059230009871668314,
-  "down_pct": 0.04738400789733465,
+  "up_pct": 0.0592,
+  "down_pct": 0.0474,
   "basket_distance": 2,
   "total_baskets": 6,
   "mm_reserve": -150,
   "dte": 8,
-  "investment": 20830
+  "investment": 20830,
+  "up_range": [
+   0.0592,
+   0.0592
+  ],
+  "down_range": [
+   0.0474,
+   0.0474
+  ]
  }
 }

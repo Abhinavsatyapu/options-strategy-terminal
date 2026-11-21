@@ -69,7 +69,9 @@ def score_unit(legs, S, T, p: Params, notional_hint=None):
 
 
 def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, direction: str = "auto",
-                         sigma_range=None, ratio: float = 2.0, width_ratio=None, max_per_dir: int = 40):
+                         sigma_range=None, ratio: float = 2.0, width_ratio=None, max_per_dir: int = 40, bands: dict | None = None):
+    """bands = {"up": (lo, hi), "down": (lo, hi), "up_mid": x, "down_mid": y} as fractions of price (PDF distances)."""
+    bands = bands or {"up": tuple(PDF["target_distance_band"]["value"]["up"]), "down": tuple(PDF["target_distance_band"]["value"]["down"])}
     sigma_range = sigma_range or PDF["target_sigma_range"]["value"]
     width_ratio = width_ratio or PDF["credit_width_ratio_range"]["value"]
     calls = {q["strike"]: q for q in quotes if q["kind"] == "C" and q.get("usable")}
@@ -80,7 +82,10 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
     if not atm:
         return [], "No implied volatility available near the money"
     em = atm * S * math.sqrt(T)
-    lo, hi = sigma_range[0] * em, sigma_range[1] * em
+    up_lo, up_hi = bands["up"][0] * S, bands["up"][1] * S
+    dn_lo, dn_hi = bands["down"][0] * S, bands["down"][1] * S
+    up_mid = bands.get("up_mid", sum(bands["up"]) / 2) * S
+    dn_mid = bands.get("down_mid", sum(bands["down"]) / 2) * S
     dirs = ["BULL", "BEAR"] if direction == "auto" else [direction.upper()]
     out = []
     for d in dirs:
@@ -88,21 +93,30 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
             dmap, cmap, sgn = calls, puts, +1
         else:
             dmap, cmap, sgn = puts, calls, -1
+        # debit target is on the debit side: bull -> upside band, bear -> downside band
+        d_lo, d_hi, d_mid = (up_lo, up_hi, up_mid) if d == "BULL" else (dn_lo, dn_hi, dn_mid)
+        c_lo, c_hi, c_mid = (dn_lo, dn_hi, dn_mid) if d == "BULL" else (up_lo, up_hi, up_mid)
         longs = _nearest(list(dmap.keys()), S, 2)
         for lk in longs:
-            dshorts = [k for k in dmap if sgn * (k - lk) > 0 and lo <= sgn * (k - S) <= hi]
-            if not dshorts:
-                dshorts = _nearest([k for k in dmap if sgn * (k - lk) > 0], S + sgn * em, 1)
+            dshorts = [k for k in dmap if sgn * (k - lk) > 0 and d_lo <= sgn * (k - S) <= d_hi]
+            if not dshorts:  # no listed strike inside the PDF band: nearest to the band centre
+                dshorts = _nearest([k for k in dmap if sgn * (k - lk) > 0], S + sgn * d_mid, 1)
             for dk in dshorts:
                 wd = abs(dk - lk)
-                cshorts = [k for k in cmap if lo <= sgn * (S - k) <= hi]
+                cshorts = [k for k in cmap if c_lo <= sgn * (S - k) <= c_hi]
                 if not cshorts:
-                    cshorts = _nearest([k for k in cmap if sgn * (S - k) > 0], S - sgn * em, 1)
+                    cshorts = _nearest([k for k in cmap if sgn * (S - k) > 0], S - sgn * c_mid, 1)
                 for ck in cshorts:
                     wings = [k for k in cmap if sgn * (ck - k) > 0 and width_ratio[0] <= abs(ck - k) / wd <= width_ratio[1]]
                     for wk in wings:
                         legs = build_unit(d, dmap[lk], dmap[dk], cmap[ck], cmap[wk], 1, ratio)
                         sc = score_unit(legs, S, T, p)
+                        if sc:  # closeness to the PDF's typical distances
+                            dev = abs(abs(dk - S) - d_mid) / max(d_mid, 1e-9) + abs(abs(S - ck) - c_mid) / max(c_mid, 1e-9)
+                            wr = abs(ck - wk) / wd
+                            sc["pdf_distance_dev"] = dev
+                            sc["wing_ratio"] = wr
+                            sc["score"] -= 1.0 * dev + 1.0 * abs(wr - 0.6)  # PDF median credit/debit width 0.60
                         if sc and sc["worst"] > 0:
                             out.append({"direction": d, "legs": legs, "metrics": sc})
     lo_f, hi_f = PDF["credit_finances_debit"]["value"]
@@ -170,9 +184,9 @@ def explain(cand, legs, hr, S, T, em, atm, n, p):
                       f"futures {'short' if d == 'BULL' else 'long'} against the debit spread."),
         deb.contract or k(deb): f"Long {k(deb)}: listed strike nearest spot ${S:.2f} (PDF: debit long strike ≈ ATM, median +0.3% OTM).",
         dsh.contract or k(dsh): (f"Short {k(dsh)}: {'upside' if d == 'BULL' else 'downside'} target {abs(dsh.strike - S):.2f} away "
-                                  f"= {abs(dsh.strike - S) / em:.2f}σ of the expiry move (σ = ATM IV {atm:.0%} × S × √T = ${em:.2f})."),
+                                  f"({abs(dsh.strike - S) / S:.1%} of price, inside the PDF's distance band; {abs(dsh.strike - S) / em:.2f}σ at today's IV {atm:.0%})."),
         csh.contract or k(csh): (f"Short {k(csh)}: {'downside' if d == 'BULL' else 'upside'} target {abs(S - csh.strike):.2f} away "
-                                  f"= {abs(S - csh.strike) / em:.2f}σ; the sheet places the short credit strike exactly at the distance."),
+                                  f"({abs(S - csh.strike) / S:.1%} of price, inside the PDF's distance band; {abs(S - csh.strike) / em:.2f}σ)."),
         wing.contract or k(wing): (f"Long {k(wing)}: wing width {abs(csh.strike - wing.strike):g} = "
                                     f"{abs(csh.strike - wing.strike) / abs(dsh.strike - deb.strike):.2f}× the debit width (PDF range 0.33–1.0), "
                                     f"chosen with the other strikes to keep net premium near zero."),

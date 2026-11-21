@@ -106,7 +106,15 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     direction = (opts.get("direction") or "auto").upper()
     direction = "auto" if direction == "AUTO" else direction
     sig = opts.get("sigma_range") or PDF["target_sigma_range"]["value"]
-    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction if direction != "auto" else "auto", sigma_range=sig)
+    if prof and prof.get("rows", 0) >= 3 and prof.get("up_range"):
+        bands = {"up": (min(prof["up_range"][0], prof["up_pct"] - 0.01), max(prof["up_range"][1], prof["up_pct"] + 0.01)),
+                 "down": (min(prof["down_range"][0], prof["down_pct"] - 0.01), max(prof["down_range"][1], prof["down_pct"] + 0.01)),
+                 "up_mid": prof["up_pct"], "down_mid": prof["down_pct"],
+                 "source": f"PDF {m['symbol']} trades ({prof['rows']} rows)"}
+    else:
+        b = PDF["target_distance_band"]["value"]
+        bands = {"up": tuple(b["up"]), "down": tuple(b["down"]), "source": "PDF all trades (10th–90th percentile)"}
+    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction if direction != "auto" else "auto", sigma_range=sig, bands=bands)
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):
         inst = next((i for i in m["hedges"]["instruments"] if i["symbol"] == opts["hedge_symbol"]), inst)
@@ -231,6 +239,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     }
     report["capital_utilisation"] = ev["margin"]["total"] / p.capital if p.capital else None
     report["ticker_profile"] = prof
+    report["distance_bands"] = {k: v for k, v in bands.items()}
     if prof:
         t = ev["targets"]
         report["why"]["pdf_ticker_history"] = (
