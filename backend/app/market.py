@@ -103,7 +103,9 @@ async def spot(symbol: str) -> dict:
         insts = await perps.hyperliquid(symbol)
     except Exception as e:  # noqa: BLE001
         insts = []
-        _note("quote", "hyperliquid", False, str(e))
+        _note("quote", "hyperliquid", False, repr(e))
+        import logging
+        logging.getLogger("uvicorn.error").warning("HL spot lookup failed for %s: %r", symbol, e)
     ref = stock.get("price")
     good = [i for i in insts if i.get("price") and (not ref or abs(i["price"] / ref - 1) <= perps.MAX_DEVIATION)]
     good.sort(key=lambda x: -(x.get("day_volume_usd") or 0))
@@ -116,6 +118,10 @@ async def spot(symbol: str) -> dict:
                 "stock_realtime": stock.get("realtime"), "basis_vs_stock": (i["price"] - ref) if ref else None,
                 "note": "Perp price, not the stock's own quote. It trades 24/7; the stock and its options do not.",
                 "fallback_errors": stock.get("fallback_errors")}
+    if insts:
+        import logging
+        logging.getLogger("uvicorn.error").warning("HL spot rejected for %s: ref=%s insts=%s", symbol, ref,
+                                                   [(i.get("symbol"), i.get("price"), i.get("price_source")) for i in insts])
     stock["source"] = "stock"
     return stock
 
