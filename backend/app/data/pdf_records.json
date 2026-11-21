@@ -1,0 +1,4447 @@
+[
+ {
+  "page": 1,
+  "date": "2026-10-06",
+  "tkr": "CRWV",
+  "inv": 20600,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 101,
+    "qty": 1000,
+    "price": 0.45
+   },
+   {
+    "type": "C",
+    "strike": 97,
+    "qty": -1000,
+    "price": 1.15
+   },
+   {
+    "type": "P",
+    "strike": 86,
+    "qty": -500,
+    "price": 0.55
+   },
+   {
+    "type": "P",
+    "strike": 92,
+    "qty": 500,
+    "price": 2.2
+   }
+  ],
+  "futq": 270,
+  "fute": 92.6,
+  "futx": null,
+  "up": 4.4,
+  "dn": 6.6,
+  "bd": 1,
+  "nb": 4,
+  "bl": -7.5,
+  "mml": -30,
+  "upT": -1110,
+  "upE": -125,
+  "dnT": 1890,
+  "dnE": 2875,
+  "upF": 1188,
+  "dnF": -1782,
+  "eUT": 48,
+  "eDT": 78,
+  "eUE": 1033,
+  "eDE": 1063,
+  "status": "OPEN",
+  "note": "dnT read as 1390/1890; 1890 consistent with eDT"
+ },
+ {
+  "page": 2,
+  "date": "2026-10-05",
+  "tkr": "CRWV",
+  "inv": 18989,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 96,
+    "qty": 300,
+    "price": 0.4
+   },
+   {
+    "type": "C",
+    "strike": 94,
+    "qty": -300,
+    "price": 1.1
+   },
+   {
+    "type": "P",
+    "strike": 82,
+    "qty": -600,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 88,
+    "qty": 600,
+    "price": null
+   }
+  ],
+  "futq": 240,
+  "fute": 89,
+  "futx": null,
+  "up": 5,
+  "dn": 7,
+  "bd": 1,
+  "nb": 6,
+  "bl": -7.5,
+  "mml": -30,
+  "upT": -1250,
+  "upE": -225,
+  "dnT": 1750,
+  "dnE": 2775,
+  "upF": 1200,
+  "dnF": -1680,
+  "eUT": -100,
+  "eDT": 20,
+  "eUE": 921,
+  "eDE": 1045,
+  "booked": 72,
+  "mmpl": 10.26,
+  "apy": 158.19,
+  "end": "2026-10-06",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "put premiums illegible"
+ },
+ {
+  "page": 3,
+  "date": "2026-10-06",
+  "tkr": "CRCL",
+  "inv": 15020,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 86,
+    "qty": 500,
+    "price": 1.62
+   },
+   {
+    "type": "C",
+    "strike": 91,
+    "qty": -500,
+    "price": 0.6
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": -1000,
+    "price": 0.45
+   },
+   {
+    "type": "P",
+    "strike": 77,
+    "qty": 1000,
+    "price": 0.15
+   }
+  ],
+  "futq": -210,
+  "fute": 85,
+  "futx": null,
+  "up": 6,
+  "dn": 5,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -30,
+  "upT": 1360,
+  "upE": 2340,
+  "dnT": -1090,
+  "dnE": -108,
+  "upF": -1260,
+  "dnF": 1050,
+  "eUT": 70,
+  "eDT": -70,
+  "eUE": 1050,
+  "eDE": 912,
+  "status": "OPEN"
+ },
+ {
+  "page": 4,
+  "date": "2026-10-06",
+  "tkr": "NBIS",
+  "inv": 12900,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 255,
+    "qty": 100,
+    "price": 6
+   },
+   {
+    "type": "C",
+    "strike": 275,
+    "qty": -100,
+    "price": 1.7
+   },
+   {
+    "type": "P",
+    "strike": 240,
+    "qty": -200,
+    "price": 3
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": 200,
+    "price": 1.1
+   }
+  ],
+  "futq": -48,
+  "fute": 251.77,
+  "futx": null,
+  "up": 20,
+  "dn": 12,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -40,
+  "upT": 1070,
+  "upE": 1700,
+  "dnT": -575,
+  "dnE": -50,
+  "upF": -960,
+  "dnF": 576,
+  "eUT": 70,
+  "eDT": -39,
+  "eUE": 700,
+  "eDE": 486,
+  "status": "OPEN"
+ },
+ {
+  "page": 5,
+  "date": "2026-10-06",
+  "tkr": "CRCL",
+  "inv": 15020,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 86,
+    "qty": 500,
+    "price": 1.62
+   },
+   {
+    "type": "C",
+    "strike": 91,
+    "qty": -500,
+    "price": 0.6
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": -600,
+    "price": 0.45
+   },
+   {
+    "type": "P",
+    "strike": 77,
+    "qty": 600,
+    "price": 0.15
+   }
+  ],
+  "futq": -210,
+  "fute": 85,
+  "futx": null,
+  "up": 6,
+  "dn": 5,
+  "bd": 1,
+  "nb": 6,
+  "bl": -10,
+  "mml": -30,
+  "upT": 1360,
+  "upE": 2340,
+  "dnT": -1090,
+  "dnE": -108,
+  "upF": -1260,
+  "dnF": 1050,
+  "eUT": 70,
+  "eDT": -70,
+  "eUE": 1050,
+  "eDE": 912,
+  "status": "OPEN",
+  "note": "variant of p3 with 600 puts; P&L cells not recomputed"
+ },
+ {
+  "page": 6,
+  "date": "2026-10-01",
+  "tkr": "NBIS",
+  "inv": 12510,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": 200,
+    "price": 2
+   },
+   {
+    "type": "C",
+    "strike": 252.5,
+    "qty": -200,
+    "price": 4.2
+   },
+   {
+    "type": "P",
+    "strike": 212.5,
+    "qty": -100,
+    "price": 3.7
+   },
+   {
+    "type": "P",
+    "strike": 232.5,
+    "qty": 100,
+    "price": 9.8
+   }
+  ],
+  "futq": 45,
+  "fute": 231.81,
+  "futx": 252.9,
+  "up": 20.5,
+  "dn": 19.5,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": -800,
+  "upE": -170,
+  "dnT": 1000,
+  "dnE": 1830,
+  "upF": 922.5,
+  "dnF": -877.5,
+  "eUT": 63,
+  "eDT": 63,
+  "eUE": 693,
+  "eDE": 893,
+  "booked": 57.45,
+  "mmpl": 114,
+  "apy": 100.05,
+  "end": "2026-10-06",
+  "status": "CLOSED",
+  "direction": "UPSIDE"
+ },
+ {
+  "page": 7,
+  "date": "2026-10-02",
+  "tkr": "PLTR",
+  "inv": 17700,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 202.5,
+    "qty": 300,
+    "price": 0.65
+   },
+   {
+    "type": "C",
+    "strike": 197.5,
+    "qty": -300,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 180,
+    "qty": -600,
+    "price": 1.05
+   },
+   {
+    "type": "P",
+    "strike": 187.5,
+    "qty": 600,
+    "price": 3
+   }
+  ],
+  "futq": 150,
+  "fute": 189.68,
+  "futx": null,
+  "up": 7.8,
+  "dn": 9.7,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": -942,
+  "upE": -15,
+  "dnT": 1340,
+  "dnE": 2235,
+  "upF": 1014,
+  "dnF": -1261,
+  "eUT": 22,
+  "eDT": 29,
+  "eUE": 949,
+  "eDE": 924,
+  "status": "OPEN",
+  "note": "fut P&L cells imply qty 130; option cells imply 300 puts"
+ },
+ {
+  "page": 8,
+  "date": "2026-09-30",
+  "tkr": "BE",
+  "inv": 16500,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 297.5,
+    "qty": 400,
+    "price": 2.1
+   },
+   {
+    "type": "C",
+    "strike": 290,
+    "qty": -400,
+    "price": 3.9
+   },
+   {
+    "type": "P",
+    "strike": 262.5,
+    "qty": -200,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 275,
+    "qty": 200,
+    "price": 5.1
+   }
+  ],
+  "futq": 80,
+  "fute": 279.95,
+  "futx": 295.6,
+  "up": 10.05,
+  "dn": 15,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -50,
+  "upT": -800,
+  "upE": 0,
+  "dnT": 1510,
+  "dnE": 2500,
+  "upF": 804,
+  "dnF": -1200,
+  "eUT": -46,
+  "eDT": 260,
+  "eUE": 754,
+  "eDE": 1250,
+  "booked": 410,
+  "mmpl": 44.5,
+  "apy": 502.7,
+  "end": "2026-10-02",
+  "status": "CLOSED",
+  "direction": "UPSIDE"
+ },
+ {
+  "page": 9,
+  "date": "2026-10-02",
+  "tkr": "BE",
+  "inv": 25530,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 320,
+    "qty": 400,
+    "price": 2
+   },
+   {
+    "type": "C",
+    "strike": 307.5,
+    "qty": -400,
+    "price": 4.55
+   },
+   {
+    "type": "P",
+    "strike": 265,
+    "qty": -200,
+    "price": 2.5
+   },
+   {
+    "type": "P",
+    "strike": 287.5,
+    "qty": 200,
+    "price": 10
+   }
+  ],
+  "futq": 95,
+  "fute": 289.06,
+  "futx": null,
+  "up": 18.5,
+  "dn": 24,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -50,
+  "upT": -1740,
+  "upE": -480,
+  "dnT": 2452,
+  "dnE": 4020,
+  "upF": 1757.5,
+  "dnF": -2280,
+  "eUT": -32.5,
+  "eDT": 122,
+  "eUE": 1227.5,
+  "eDE": 1690,
+  "status": "OPEN"
+ },
+ {
+  "page": 10,
+  "date": "2026-09-30",
+  "tkr": "INTC",
+  "inv": 18900,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 120,
+    "qty": 500,
+    "price": 1.8
+   },
+   {
+    "type": "C",
+    "strike": 125,
+    "qty": -500,
+    "price": 0.7
+   },
+   {
+    "type": "P",
+    "strike": 113,
+    "qty": -1000,
+    "price": 0.95
+   },
+   {
+    "type": "P",
+    "strike": 110,
+    "qty": 1000,
+    "price": 0.4
+   }
+  ],
+  "futq": -200,
+  "fute": 118,
+  "futx": 123.55,
+  "up": 7,
+  "dn": 5,
+  "bd": 2,
+  "nb": 8,
+  "bl": -25,
+  "mml": -50,
+  "upT": 1450,
+  "upE": 2500,
+  "dnT": -988,
+  "dnE": 0,
+  "upF": -1400,
+  "dnF": 1000,
+  "eUT": 0,
+  "eDT": -38,
+  "eUE": 1050,
+  "eDE": 950,
+  "booked": 409.4,
+  "mmpl": 56.45,
+  "apy": 449.83,
+  "end": "2026-10-02",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "inv read 18000; APY implies 18900. put strike corrected to 113@0.95 from clearer p15"
+ },
+ {
+  "page": 11,
+  "date": "2026-09-28",
+  "tkr": "CRCL",
+  "inv": 12100,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 88,
+    "qty": 300,
+    "price": 2.26
+   },
+   {
+    "type": "C",
+    "strike": 95,
+    "qty": -300,
+    "price": 0.7
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": -600,
+    "price": 0.73
+   },
+   {
+    "type": "P",
+    "strike": 75,
+    "qty": 600,
+    "price": 0.13
+   }
+  ],
+  "futq": -135,
+  "fute": 86.5,
+  "futx": 81.76,
+  "up": 8.5,
+  "dn": 6.5,
+  "bd": 1,
+  "nb": 6,
+  "bl": -18,
+  "mml": -50,
+  "upT": 1110,
+  "upE": 1992,
+  "dnT": -995,
+  "dnE": -108,
+  "upF": -1147.5,
+  "dnF": 877.5,
+  "eUT": -87.5,
+  "eDT": -167.5,
+  "eUE": 794.5,
+  "eDE": 719.5,
+  "booked": 345,
+  "mmpl": 83.04,
+  "apy": 322.8,
+  "end": "2026-10-02",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE"
+ },
+ {
+  "page": 12,
+  "date": "2026-10-01",
+  "tkr": "NBIS",
+  "inv": 12510,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": 200,
+    "price": 2
+   },
+   {
+    "type": "C",
+    "strike": 252.5,
+    "qty": -200,
+    "price": 4.2
+   },
+   {
+    "type": "P",
+    "strike": 212.5,
+    "qty": -100,
+    "price": 3.7
+   },
+   {
+    "type": "P",
+    "strike": 232.5,
+    "qty": 100,
+    "price": 9.8
+   }
+  ],
+  "futq": 45,
+  "fute": 231.76,
+  "futx": null,
+  "up": 20.5,
+  "dn": 19.5,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": -800,
+  "upE": -170,
+  "dnT": 1000,
+  "dnE": 1830,
+  "upF": 922.5,
+  "dnF": -877.5,
+  "eUT": 63,
+  "eDT": 63,
+  "eUE": 693,
+  "eDE": 893,
+  "status": "OPEN",
+  "note": "open copy of p6"
+ },
+ {
+  "page": 13,
+  "date": "2026-10-01",
+  "tkr": "NBIS",
+  "inv": 12510,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": 200,
+    "price": 2
+   },
+   {
+    "type": "C",
+    "strike": 252.5,
+    "qty": -200,
+    "price": 4.2
+   },
+   {
+    "type": "P",
+    "strike": 212.5,
+    "qty": -100,
+    "price": 3.7
+   },
+   {
+    "type": "P",
+    "strike": 232.5,
+    "qty": 100,
+    "price": 9.8
+   }
+  ],
+  "futq": 45,
+  "fute": 231.76,
+  "futx": null,
+  "up": 20.5,
+  "dn": 19.5,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": -800,
+  "upE": -170,
+  "dnT": 1000,
+  "dnE": 1830,
+  "upF": 922.5,
+  "dnF": -877.5,
+  "eUT": 63,
+  "eDT": 63,
+  "eUE": 693,
+  "eDE": 893,
+  "status": "OPEN",
+  "note": "copy of p12; stray exit cell 10429.2"
+ },
+ {
+  "page": 14,
+  "date": "2026-09-24",
+  "tkr": "NBIS",
+  "inv": 18450,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 242.5,
+    "qty": 400,
+    "price": 11.1
+   },
+   {
+    "type": "C",
+    "strike": 267.5,
+    "qty": -400,
+    "price": 3.9
+   },
+   {
+    "type": "P",
+    "strike": 225,
+    "qty": -200,
+    "price": 5
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": 200,
+    "price": 1.8
+   }
+  ],
+  "futq": -100,
+  "fute": 241,
+  "futx": 231.9,
+  "up": 25,
+  "dn": 16.5,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": 2735,
+  "upE": 4840,
+  "dnT": -1745,
+  "dnE": -160,
+  "upF": -2500,
+  "dnF": 1650,
+  "eUT": 175,
+  "eDT": -155,
+  "eUE": 2280,
+  "eDE": 1430,
+  "booked": 366,
+  "mmpl": 236.95,
+  "apy": 170.4,
+  "end": "2026-10-01",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "written qty 400/200 but P&L cells match calls 200 / puts 400 (qty typo)"
+ },
+ {
+  "page": 15,
+  "date": "2026-09-30",
+  "tkr": "INTC",
+  "inv": 18900,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 120,
+    "qty": 500,
+    "price": 1.8
+   },
+   {
+    "type": "C",
+    "strike": 125,
+    "qty": -500,
+    "price": 0.7
+   },
+   {
+    "type": "P",
+    "strike": 113,
+    "qty": -1000,
+    "price": 0.95
+   },
+   {
+    "type": "P",
+    "strike": 110,
+    "qty": 1000,
+    "price": 0.4
+   }
+  ],
+  "futq": -200,
+  "fute": 118,
+  "futx": null,
+  "up": 7,
+  "dn": 5,
+  "bd": 2,
+  "nb": 8,
+  "bl": -25,
+  "mml": -50,
+  "upT": 1450,
+  "upE": 2500,
+  "dnT": -988,
+  "dnE": 0,
+  "upF": -1400,
+  "dnF": 1000,
+  "eUT": 0,
+  "eDT": -38,
+  "eUE": 1050,
+  "eDE": 950,
+  "status": "OPEN"
+ },
+ {
+  "page": 16,
+  "date": "2026-09-30",
+  "tkr": "BE",
+  "inv": 16500,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 297.5,
+    "qty": 400,
+    "price": 2.1
+   },
+   {
+    "type": "C",
+    "strike": 290,
+    "qty": -400,
+    "price": 3.9
+   },
+   {
+    "type": "P",
+    "strike": 262.5,
+    "qty": -200,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 275,
+    "qty": 200,
+    "price": 5.1
+   }
+  ],
+  "futq": 80,
+  "fute": 279.95,
+  "futx": null,
+  "up": 10.05,
+  "dn": 15,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -50,
+  "upT": -800,
+  "upE": 0,
+  "dnT": 1510,
+  "dnE": 2500,
+  "upF": 804,
+  "dnF": -1200,
+  "eUT": -46,
+  "eDT": 260,
+  "eUE": 754,
+  "eDE": 1250,
+  "status": "OPEN",
+  "note": "open copy of p8"
+ },
+ {
+  "page": 17,
+  "date": "2026-09-30",
+  "tkr": "HOOD",
+  "inv": 19800,
+  "exp": "2026-10-09",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 116,
+    "qty": 500,
+    "price": 3.65
+   },
+   {
+    "type": "C",
+    "strike": 124,
+    "qty": -500,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 108,
+    "qty": -1000,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 103,
+    "qty": 1000,
+    "price": 0.6
+   }
+  ],
+  "futq": -220,
+  "fute": 114.55,
+  "futx": null,
+  "up": 9.5,
+  "dn": 6.5,
+  "bd": 2,
+  "nb": 6,
+  "bl": -15,
+  "mml": -50,
+  "upT": 2150,
+  "upE": 3875,
+  "dnT": -1456,
+  "dnE": -125,
+  "upF": -2090,
+  "dnF": 1430,
+  "eUT": 10,
+  "eDT": -76,
+  "eUE": 1735,
+  "eDE": 1255,
+  "status": "OPEN"
+ },
+ {
+  "page": 18,
+  "date": "2026-09-29",
+  "tkr": "BE",
+  "inv": 25750,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 295,
+    "qty": 200,
+    "price": 9
+   },
+   {
+    "type": "C",
+    "strike": 315,
+    "qty": -200,
+    "price": 3.3
+   },
+   {
+    "type": "P",
+    "strike": 280,
+    "qty": -400,
+    "price": 4.5
+   },
+   {
+    "type": "P",
+    "strike": 267.5,
+    "qty": 400,
+    "price": 1.7
+   }
+  ],
+  "futq": -95,
+  "fute": 293.5,
+  "futx": 281.4,
+  "up": 20,
+  "dn": 14,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -50,
+  "upT": 2150,
+  "upE": 3980,
+  "dnT": -1410,
+  "dnE": -20,
+  "upF": -1900,
+  "dnF": 1330,
+  "eUT": 200,
+  "eDT": -130,
+  "eUE": 2030,
+  "eDE": 1260,
+  "booked": 177,
+  "mmpl": 52.45,
+  "apy": 325.24,
+  "end": "2026-09-30",
+  "status": "CLOSED",
+  "direction": "UPSIDE"
+ },
+ {
+  "page": 19,
+  "date": "2026-09-25",
+  "tkr": "HOOD",
+  "inv": 21000,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 119,
+    "qty": 500,
+    "price": 3.4
+   },
+   {
+    "type": "C",
+    "strike": 126,
+    "qty": -500,
+    "price": 1.39
+   },
+   {
+    "type": "P",
+    "strike": 112,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 108,
+    "qty": 1000,
+    "price": 0.64
+   }
+  ],
+  "futq": -210,
+  "fute": 118.5,
+  "futx": 114.2,
+  "up": 7.5,
+  "dn": 6.5,
+  "bd": 2,
+  "nb": 6,
+  "bl": -21,
+  "mml": -50,
+  "upT": 1680,
+  "upE": 3255,
+  "dnT": -1400,
+  "dnE": -245,
+  "upF": -1575,
+  "dnF": 1365,
+  "eUT": 55,
+  "eDT": -85,
+  "eUE": 1630,
+  "eDE": 1070,
+  "booked": 320,
+  "mmpl": 86.48,
+  "apy": 141.3,
+  "end": "2026-09-30",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "P108 premium blurry (0.6/0.64)"
+ },
+ {
+  "page": 20,
+  "date": "2026-09-25",
+  "tkr": "PLTR",
+  "inv": 19300,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 195,
+    "qty": 300,
+    "price": 4.6
+   },
+   {
+    "type": "C",
+    "strike": 205,
+    "qty": -300,
+    "price": 1.61
+   },
+   {
+    "type": "P",
+    "strike": 185,
+    "qty": -600,
+    "price": 1.39
+   },
+   {
+    "type": "P",
+    "strike": 180,
+    "qty": 600,
+    "price": 0.99
+   }
+  ],
+  "futq": -120,
+  "fute": 193.3,
+  "futx": 186,
+  "up": 11,
+  "dn": 8.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": 1500,
+  "upE": 2685,
+  "dnT": -990,
+  "dnE": -315,
+  "upF": -1320,
+  "dnF": 1020,
+  "eUT": 130,
+  "eDT": -20,
+  "eUE": 1315,
+  "eDE": 655,
+  "booked": 164,
+  "mmpl": 46,
+  "apy": 99.29,
+  "end": "2026-09-29",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "option expiry cells imply put credit 582 not 240; P185 premium likely misread"
+ },
+ {
+  "page": 21,
+  "date": "2026-09-29",
+  "tkr": "BE",
+  "inv": 25750,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 295,
+    "qty": 200,
+    "price": 9
+   },
+   {
+    "type": "C",
+    "strike": 315,
+    "qty": -200,
+    "price": 3.3
+   },
+   {
+    "type": "P",
+    "strike": 280,
+    "qty": -400,
+    "price": 4.5
+   },
+   {
+    "type": "P",
+    "strike": 267.5,
+    "qty": 400,
+    "price": 1.7
+   }
+  ],
+  "futq": -95,
+  "fute": 293.5,
+  "futx": null,
+  "up": 20,
+  "dn": 14,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -50,
+  "upT": 2150,
+  "upE": 3980,
+  "dnT": -1410,
+  "dnE": -20,
+  "upF": -1900,
+  "dnF": 1330,
+  "eUT": 200,
+  "eDT": -130,
+  "eUE": 2030,
+  "eDE": 1260,
+  "status": "OPEN",
+  "note": "open copy of p18"
+ },
+ {
+  "page": 22,
+  "date": "2026-09-29",
+  "tkr": "BE",
+  "inv": 25750,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 295,
+    "qty": 200,
+    "price": 9
+   },
+   {
+    "type": "C",
+    "strike": 315,
+    "qty": -200,
+    "price": 3.3
+   },
+   {
+    "type": "P",
+    "strike": 280,
+    "qty": -400,
+    "price": 4.5
+   },
+   {
+    "type": "P",
+    "strike": 267.5,
+    "qty": 400,
+    "price": 1.7
+   }
+  ],
+  "futq": -95,
+  "fute": 293.5,
+  "futx": null,
+  "up": 20,
+  "dn": 14,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -50,
+  "upT": 2150,
+  "upE": 3980,
+  "dnT": -1410,
+  "dnE": -20,
+  "upF": -1900,
+  "dnF": 1330,
+  "eUT": 200,
+  "eDT": -130,
+  "eUE": 2030,
+  "eDE": 1260,
+  "status": "OPEN",
+  "note": "duplicate of p21"
+ },
+ {
+  "page": 23,
+  "date": "2026-09-25",
+  "tkr": "PLTR",
+  "inv": 19300,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 195,
+    "qty": 300,
+    "price": 4.6
+   },
+   {
+    "type": "C",
+    "strike": 205,
+    "qty": -300,
+    "price": 1.61
+   },
+   {
+    "type": "P",
+    "strike": 185,
+    "qty": -600,
+    "price": 1.39
+   },
+   {
+    "type": "P",
+    "strike": 180,
+    "qty": 600,
+    "price": 0.99
+   }
+  ],
+  "futq": -120,
+  "fute": 193.3,
+  "futx": 186,
+  "up": 11,
+  "dn": 8.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": 1500,
+  "upE": 2685,
+  "dnT": -990,
+  "dnE": -315,
+  "upF": -1320,
+  "dnF": 1020,
+  "eUT": 130,
+  "eDT": -20,
+  "eUE": 1315,
+  "eDE": 655,
+  "booked": 112,
+  "mmpl": 46,
+  "apy": 74.7,
+  "end": "2026-09-29",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "alt version of p20 with booked 112"
+ },
+ {
+  "page": 24,
+  "date": "2026-09-24",
+  "tkr": "CRCL",
+  "inv": 17120,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 93,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 101,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.3
+   },
+   {
+    "type": "P",
+    "strike": 81,
+    "qty": 1000,
+    "price": 0.5
+   }
+  ],
+  "futq": -190,
+  "fute": 92.8,
+  "futx": 85.61,
+  "up": 8.2,
+  "dn": 7.8,
+  "bd": 1,
+  "nb": 6,
+  "bl": -18,
+  "mml": -80,
+  "upT": 2014,
+  "upE": 3750,
+  "dnT": -1450,
+  "dnE": -250,
+  "upF": -1558,
+  "dnF": 1482,
+  "eUT": 376,
+  "eDT": -48,
+  "eUE": 2112,
+  "eDE": 1152,
+  "booked": 392,
+  "mmpl": 39.78,
+  "apy": 230.14,
+  "end": "2026-09-28",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "premiums blurry; mm loss -80 implied by net cells"
+ },
+ {
+  "page": 25,
+  "date": "2026-09-17",
+  "tkr": "SPCX",
+  "inv": 14440,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 157.5,
+    "qty": 300,
+    "price": null
+   },
+   {
+    "type": "C",
+    "strike": 165,
+    "qty": -300,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 146,
+    "qty": -600,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 142,
+    "qty": 600,
+    "price": null
+   }
+  ],
+  "futq": -95,
+  "fute": 154.85,
+  "futx": 145.7,
+  "up": 10,
+  "dn": 9,
+  "bd": 2,
+  "nb": 3,
+  "bl": -25,
+  "mml": -150,
+  "upT": 1156,
+  "upE": 2055,
+  "dnT": -900,
+  "dnE": -195,
+  "upF": -950,
+  "dnF": 855,
+  "eUT": 56,
+  "eDT": -195,
+  "eUE": 955,
+  "eDE": 510,
+  "booked": 55,
+  "mmpl": 121.69,
+  "apy": 63.71,
+  "end": "2026-09-24",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "premiums illegible; fut sign from P&L cells"
+ },
+ {
+  "page": 26,
+  "date": "2026-09-24",
+  "tkr": "BE",
+  "inv": 16100,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": 100,
+    "price": 12.2
+   },
+   {
+    "type": "C",
+    "strike": 285,
+    "qty": -100,
+    "price": 5.95
+   },
+   {
+    "type": "P",
+    "strike": 245,
+    "qty": -200,
+    "price": 4
+   },
+   {
+    "type": "P",
+    "strike": 232.5,
+    "qty": 200,
+    "price": 1.5
+   }
+  ],
+  "futq": -45,
+  "fute": 266.12,
+  "futx": null,
+  "up": 19,
+  "dn": 21,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -80,
+  "upT": 960,
+  "upE": 1875,
+  "dnT": -852,
+  "dnE": -125,
+  "upF": -855,
+  "dnF": 945,
+  "eUT": 25,
+  "eDT": 13,
+  "eUE": 940,
+  "eDE": 740,
+  "status": "OPEN"
+ },
+ {
+  "page": 27,
+  "date": "2026-09-24",
+  "tkr": "NBIS",
+  "inv": 18450,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 242.5,
+    "qty": 400,
+    "price": 11.1
+   },
+   {
+    "type": "C",
+    "strike": 267.5,
+    "qty": -400,
+    "price": 3.9
+   },
+   {
+    "type": "P",
+    "strike": 225,
+    "qty": -200,
+    "price": 5
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": 200,
+    "price": 1.8
+   }
+  ],
+  "futq": -100,
+  "fute": 241,
+  "futx": null,
+  "up": 25,
+  "dn": 16.5,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": 2735,
+  "upE": 4840,
+  "dnT": -1745,
+  "dnE": -160,
+  "upF": -2500,
+  "dnF": 1650,
+  "eUT": 175,
+  "eDT": -155,
+  "eUE": 2280,
+  "eDE": 1430,
+  "status": "OPEN",
+  "note": "open copy of p14 (qty typo)"
+ },
+ {
+  "page": 28,
+  "date": "2026-09-24",
+  "tkr": "BE",
+  "inv": 16100,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": 100,
+    "price": 12.2
+   },
+   {
+    "type": "C",
+    "strike": 285,
+    "qty": -100,
+    "price": 5.95
+   },
+   {
+    "type": "P",
+    "strike": 245,
+    "qty": -200,
+    "price": 4
+   },
+   {
+    "type": "P",
+    "strike": 232.5,
+    "qty": 200,
+    "price": 1.5
+   }
+  ],
+  "futq": -45,
+  "fute": 266.12,
+  "futx": null,
+  "up": 19,
+  "dn": 21,
+  "bd": 3,
+  "nb": 6,
+  "bl": -9,
+  "mml": -80,
+  "upT": 850,
+  "upE": 1875,
+  "dnT": -852,
+  "dnE": -125,
+  "upF": -855,
+  "dnF": 945,
+  "eUT": -85,
+  "eDT": 13,
+  "eUE": 940,
+  "eDE": 740,
+  "status": "OPEN",
+  "note": "re-marked copy of p26"
+ },
+ {
+  "page": 29,
+  "date": "2026-09-24",
+  "tkr": "BE",
+  "inv": 16100,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": 100,
+    "price": 12.2
+   },
+   {
+    "type": "C",
+    "strike": 285,
+    "qty": -100,
+    "price": 5.95
+   },
+   {
+    "type": "P",
+    "strike": 245,
+    "qty": -200,
+    "price": 4
+   },
+   {
+    "type": "P",
+    "strike": 232.5,
+    "qty": 200,
+    "price": 1.5
+   }
+  ],
+  "futq": -45,
+  "fute": 266.12,
+  "futx": null,
+  "up": 19,
+  "dn": 21,
+  "bd": 3,
+  "nb": 6,
+  "bl": -15,
+  "mml": -80,
+  "upT": 850,
+  "upE": 1875,
+  "dnT": -852,
+  "dnE": -125,
+  "upF": -855,
+  "dnF": 945,
+  "eUT": -85,
+  "eDT": 13,
+  "eUE": 940,
+  "eDE": 740,
+  "status": "OPEN",
+  "note": "copy of p28, basket loss -15"
+ },
+ {
+  "page": 30,
+  "date": "2026-09-24",
+  "tkr": "CRCL",
+  "inv": 17120,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 93,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 101,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.3
+   },
+   {
+    "type": "P",
+    "strike": 81,
+    "qty": 1000,
+    "price": 0.5
+   }
+  ],
+  "futq": -190,
+  "fute": 92.8,
+  "futx": null,
+  "up": 8.2,
+  "dn": 7.8,
+  "bd": 1,
+  "nb": 6,
+  "bl": -10,
+  "mml": -80,
+  "upT": 2014,
+  "upE": 3750,
+  "dnT": -1450,
+  "dnE": -250,
+  "upF": -1558,
+  "dnF": 1482,
+  "eUT": 376,
+  "eDT": -48,
+  "eUE": 2112,
+  "eDE": 1152,
+  "status": "OPEN",
+  "note": "open copy of p24"
+ },
+ {
+  "page": 31,
+  "date": "2026-09-24",
+  "tkr": "CRCL",
+  "inv": 17120,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 93,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 100,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.3
+   },
+   {
+    "type": "P",
+    "strike": 81,
+    "qty": 1000,
+    "price": 0.5
+   }
+  ],
+  "futq": -190,
+  "fute": 92.8,
+  "futx": null,
+  "up": 8.2,
+  "dn": 7.8,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -80,
+  "upT": 2014,
+  "upE": 3750,
+  "dnT": -1450,
+  "dnE": -250,
+  "upF": -1558,
+  "dnF": 1482,
+  "eUT": 376,
+  "eDT": -48,
+  "eUE": 2112,
+  "eDE": 1152,
+  "status": "OPEN",
+  "note": "copy of p30 with short call 100 (P&L cells not recomputed)"
+ },
+ {
+  "page": 32,
+  "date": "2026-09-24",
+  "tkr": "CRWV",
+  "inv": 11800,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 88,
+    "qty": 300,
+    "price": 3.4
+   },
+   {
+    "type": "C",
+    "strike": 95,
+    "qty": -300,
+    "price": 1.45
+   },
+   {
+    "type": "P",
+    "strike": 81,
+    "qty": -600,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 77,
+    "qty": 600,
+    "price": 0.6
+   }
+  ],
+  "futq": -125,
+  "fute": 87.1,
+  "futx": null,
+  "up": 8,
+  "dn": 6,
+  "bd": 1,
+  "nb": 6,
+  "bl": -7.5,
+  "mml": -50,
+  "upT": 1096,
+  "upE": 2040,
+  "dnT": -750,
+  "dnE": -60,
+  "upF": -1000,
+  "dnF": 750,
+  "eUT": 46,
+  "eDT": -50,
+  "eUE": 990,
+  "eDE": 640,
+  "status": "OPEN",
+  "note": "P77 premium ~0.625 implied"
+ },
+ {
+  "page": 33,
+  "date": "2026-09-23",
+  "tkr": "MSTR",
+  "inv": 13730,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 175,
+    "qty": 600,
+    "price": 1.1
+   },
+   {
+    "type": "C",
+    "strike": 170,
+    "qty": -600,
+    "price": 2.1
+   },
+   {
+    "type": "P",
+    "strike": 157.5,
+    "qty": -300,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 162.5,
+    "qty": 300,
+    "price": 3.35
+   }
+  ],
+  "futq": 110,
+  "fute": 164.17,
+  "futx": 160.8,
+  "up": 6,
+  "dn": 6.5,
+  "bd": 3,
+  "nb": 2,
+  "bl": -27,
+  "mml": -50,
+  "upT": -680,
+  "upE": -75,
+  "dnT": 850,
+  "dnE": 1575,
+  "upF": 660,
+  "dnF": -715,
+  "eUT": -70,
+  "eDT": 85,
+  "eUE": 535,
+  "eDE": 810,
+  "booked": 89.3,
+  "mmpl": 18.02,
+  "apy": 84.63,
+  "end": "2026-09-24",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "premiums inconsistent with expiry cells; APY implies ~3.4 days"
+ },
+ {
+  "page": 34,
+  "date": "2026-09-24",
+  "tkr": "HOOD",
+  "inv": 13400,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 124,
+    "qty": 300,
+    "price": 3.5
+   },
+   {
+    "type": "C",
+    "strike": 132,
+    "qty": -300,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 115,
+    "qty": -600,
+    "price": 1.8
+   },
+   {
+    "type": "P",
+    "strike": 110,
+    "qty": 600,
+    "price": 0.8
+   }
+  ],
+  "futq": -120,
+  "fute": 121.56,
+  "futx": null,
+  "up": 10,
+  "dn": 6.5,
+  "bd": 1.5,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -50,
+  "upT": 1250,
+  "upE": 2400,
+  "dnT": -860,
+  "dnE": 0,
+  "upF": -1200,
+  "dnF": 780,
+  "eUT": 0,
+  "eDT": -130,
+  "eUE": 1150,
+  "eDE": 730,
+  "status": "OPEN",
+  "note": "short call read as 112; 132 implied by expiry cells"
+ },
+ {
+  "page": 35,
+  "date": "2026-09-21",
+  "tkr": "HOOD",
+  "inv": 18400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 123,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 130,
+    "qty": -500,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 116,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 113,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 122.13,
+  "futx": 116.8,
+  "up": 7.8,
+  "dn": 6.2,
+  "bd": 2,
+  "nb": 6,
+  "bl": -25,
+  "mml": -50,
+  "upT": 1698,
+  "upE": 3200,
+  "dnT": -1180,
+  "dnE": -300,
+  "upF": -1560,
+  "dnF": 1240,
+  "eUT": 88,
+  "eDT": 10,
+  "eUE": 1590,
+  "eDE": 890,
+  "booked": 214,
+  "mmpl": 85.22,
+  "apy": 197.85,
+  "end": "2026-09-24",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "values confirmed from clearer copy p50"
+ },
+ {
+  "page": 36,
+  "date": "2026-09-23",
+  "tkr": "NBIS",
+  "inv": 18510,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 257.5,
+    "qty": 400,
+    "price": 3.05
+   },
+   {
+    "type": "C",
+    "strike": 245,
+    "qty": -400,
+    "price": 6
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": -200,
+    "price": 3.7
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": 200,
+    "price": 10.5
+   }
+  ],
+  "futq": 88,
+  "fute": 229.8,
+  "futx": 244.1,
+  "up": 15.8,
+  "dn": 19.8,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": -1190,
+  "upE": -180,
+  "dnT": 2200,
+  "dnE": 3820,
+  "upF": 1390.4,
+  "dnF": -1742.4,
+  "eUT": 140,
+  "eDT": 398,
+  "eUE": 1150,
+  "eDE": 2018,
+  "booked": 498.4,
+  "mmpl": 57.75,
+  "apy": 1096.68,
+  "end": "2026-09-24",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "long call 257.5@3.05 from clearer p37; fut exit above entry yet DOWNSIDE label"
+ },
+ {
+  "page": 37,
+  "date": "2026-09-23",
+  "tkr": "NBIS",
+  "inv": 18510,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 257.5,
+    "qty": 400,
+    "price": 3.05
+   },
+   {
+    "type": "C",
+    "strike": 245,
+    "qty": -400,
+    "price": 6
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": -200,
+    "price": 3.7
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": 200,
+    "price": 10.5
+   }
+  ],
+  "futq": 88,
+  "fute": 229.8,
+  "futx": null,
+  "up": 15.8,
+  "dn": 19.8,
+  "bd": 3,
+  "nb": 4,
+  "bl": -11.25,
+  "mml": -60,
+  "upT": -1190,
+  "upE": -180,
+  "dnT": 2200,
+  "dnE": 3820,
+  "upF": 1390.4,
+  "dnF": -1742.4,
+  "eUT": 140,
+  "eDT": 398,
+  "eUE": 1150,
+  "eDE": 2018,
+  "status": "OPEN",
+  "note": "open copy of p36"
+ },
+ {
+  "page": 38,
+  "date": "2026-09-23",
+  "tkr": "MSTR",
+  "inv": 13730,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 175,
+    "qty": 600,
+    "price": 1.1
+   },
+   {
+    "type": "C",
+    "strike": 170,
+    "qty": -600,
+    "price": 2.1
+   },
+   {
+    "type": "P",
+    "strike": 157.5,
+    "qty": -300,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 162.5,
+    "qty": 300,
+    "price": 3.35
+   }
+  ],
+  "futq": 110,
+  "fute": 164.17,
+  "futx": 160.8,
+  "up": 6,
+  "dn": 6.5,
+  "bd": 3,
+  "nb": 2,
+  "bl": -27,
+  "mml": -50,
+  "upT": -680,
+  "upE": -75,
+  "dnT": 850,
+  "dnE": 1575,
+  "upF": 660,
+  "dnF": -715,
+  "eUT": -70,
+  "eDT": 85,
+  "eUE": 535,
+  "eDE": 810,
+  "booked": 89.3,
+  "mmpl": 18.02,
+  "apy": 84.63,
+  "end": "2026-09-24",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "duplicate of p33"
+ },
+ {
+  "page": 39,
+  "date": "2026-09-17",
+  "tkr": "BE",
+  "inv": 21600,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 282.5,
+    "qty": 200,
+    "price": 11.8
+   },
+   {
+    "type": "C",
+    "strike": 310,
+    "qty": -200,
+    "price": 4.05
+   },
+   {
+    "type": "P",
+    "strike": 255,
+    "qty": -400,
+    "price": 4.1
+   },
+   {
+    "type": "P",
+    "strike": 240,
+    "qty": 400,
+    "price": 1.45
+   }
+  ],
+  "futq": -88,
+  "fute": 280.14,
+  "futx": 257,
+  "up": 29.86,
+  "dn": 25.14,
+  "bd": 3,
+  "nb": 6,
+  "bl": -15,
+  "mml": -80,
+  "upT": 2750,
+  "upE": 5010,
+  "dnT": -2310,
+  "dnE": -490,
+  "upF": -2627.68,
+  "dnF": 2212.32,
+  "eUT": 42.32,
+  "eDT": -177.68,
+  "eUE": 2302.32,
+  "eDE": 1642.32,
+  "booked": 64,
+  "mmpl": 146.23,
+  "apy": 50.75,
+  "end": "2026-09-24",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "long call strike blurry; 282.5 implied by expiry cells; fut exit below entry yet UPSIDE label"
+ },
+ {
+  "page": 40,
+  "date": "2026-09-23",
+  "tkr": "NBIS",
+  "inv": 18510,
+  "exp": "2026-10-02",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 257.5,
+    "qty": 400,
+    "price": 3.05
+   },
+   {
+    "type": "C",
+    "strike": 245,
+    "qty": -400,
+    "price": 6
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": -200,
+    "price": 3.7
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": 200,
+    "price": 10.5
+   }
+  ],
+  "futq": 88,
+  "fute": 229.8,
+  "futx": null,
+  "up": 15.8,
+  "dn": 19.8,
+  "bd": 3,
+  "nb": 4,
+  "bl": -16,
+  "mml": -60,
+  "upT": -1190,
+  "upE": -180,
+  "dnT": 2200,
+  "dnE": 3820,
+  "upF": 1390.4,
+  "dnF": -1742.4,
+  "eUT": 140,
+  "eDT": 398,
+  "eUE": 1150,
+  "eDE": 2018,
+  "status": "OPEN",
+  "note": "copy of p37, basket loss -16"
+ },
+ {
+  "page": 41,
+  "date": "2026-09-22",
+  "tkr": "NBIS",
+  "inv": 20400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 237.5,
+    "qty": 200,
+    "price": 6.9
+   },
+   {
+    "type": "C",
+    "strike": 257.5,
+    "qty": -200,
+    "price": 1.8
+   },
+   {
+    "type": "P",
+    "strike": 227.5,
+    "qty": -400,
+    "price": 4
+   },
+   {
+    "type": "P",
+    "strike": 215,
+    "qty": 400,
+    "price": 1.1
+   }
+  ],
+  "futq": -120,
+  "fute": 236.81,
+  "futx": 230.22,
+  "up": 21,
+  "dn": 9,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": 2620,
+  "upE": 4140,
+  "dnT": -1038,
+  "dnE": 140,
+  "upF": -2520,
+  "dnF": 1080,
+  "eUT": 40,
+  "eDT": -18,
+  "eUE": 1560,
+  "eDE": 1160,
+  "booked": 150.8,
+  "mmpl": 57.44,
+  "apy": 372.59,
+  "end": "2026-09-23",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE"
+ },
+ {
+  "page": 42,
+  "date": "2026-09-22",
+  "tkr": "NBIS",
+  "inv": 20400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 237.5,
+    "qty": 200,
+    "price": 6.9
+   },
+   {
+    "type": "C",
+    "strike": 257.5,
+    "qty": -200,
+    "price": 1.8
+   },
+   {
+    "type": "P",
+    "strike": 227.5,
+    "qty": -400,
+    "price": 4
+   },
+   {
+    "type": "P",
+    "strike": 215,
+    "qty": 400,
+    "price": 1.1
+   }
+  ],
+  "futq": -120,
+  "fute": 236.81,
+  "futx": 230.22,
+  "up": 21,
+  "dn": 9,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": 2620,
+  "upE": 4140,
+  "dnT": -1038,
+  "dnE": 140,
+  "upF": -2520,
+  "dnF": 1080,
+  "eUT": 40,
+  "eDT": -18,
+  "eUE": 1560,
+  "eDE": 1160,
+  "booked": 150.8,
+  "mmpl": 57.44,
+  "apy": 372.59,
+  "end": "2026-09-23",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "duplicate of p41"
+ },
+ {
+  "page": 43,
+  "date": "2026-09-21",
+  "tkr": "CRCL",
+  "inv": 15650,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 96,
+    "qty": 500,
+    "price": 3.2
+   },
+   {
+    "type": "C",
+    "strike": 102,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 90,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 87,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 95.45,
+  "futx": 92.3,
+  "up": 6.5,
+  "dn": 5.5,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -80,
+  "upT": 1475,
+  "upE": 2850,
+  "dnT": -1000,
+  "dnE": -150,
+  "upF": -1300,
+  "dnF": 1100,
+  "eUT": 95,
+  "eDT": 20,
+  "eUE": 1470,
+  "eDE": 870,
+  "booked": 225,
+  "mmpl": 48.4,
+  "apy": 318.82,
+  "end": "2026-09-23",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE"
+ },
+ {
+  "page": 44,
+  "date": "2026-09-21",
+  "tkr": "CRCL",
+  "inv": 15645,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 96,
+    "qty": 500,
+    "price": 3.2
+   },
+   {
+    "type": "C",
+    "strike": 102,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 90,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 87,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 95.45,
+  "futx": 92.3,
+  "up": 6.5,
+  "dn": 5.5,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -80,
+  "upT": 1475,
+  "upE": 2850,
+  "dnT": -1000,
+  "dnE": -150,
+  "upF": -1300,
+  "dnF": 1100,
+  "eUT": 95,
+  "eDT": 20,
+  "eUE": 1470,
+  "eDE": 870,
+  "booked": 225,
+  "mmpl": 48.4,
+  "apy": 318.92,
+  "end": "2026-09-23",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "duplicate of p43; TOTAL cell 367.32 wrongly adds APY to MM P&L"
+ },
+ {
+  "page": 45,
+  "date": "2026-09-21",
+  "tkr": "CRCL",
+  "inv": 15645,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 96,
+    "qty": 500,
+    "price": 3.2
+   },
+   {
+    "type": "C",
+    "strike": 102,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 90,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 87,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 95.45,
+  "futx": 92.3,
+  "up": 6.5,
+  "dn": 5.5,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -80,
+  "upT": 1475,
+  "upE": 2850,
+  "dnT": -1000,
+  "dnE": -150,
+  "upF": -1300,
+  "dnF": 1100,
+  "eUT": 95,
+  "eDT": 20,
+  "eUE": 1470,
+  "eDE": 870,
+  "booked": 225,
+  "mmpl": 48.4,
+  "apy": 318.92,
+  "end": "2026-09-23",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "duplicate of p44"
+ },
+ {
+  "page": 46,
+  "date": "2026-09-23",
+  "tkr": "MSTR",
+  "inv": null,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 175,
+    "qty": 600,
+    "price": 1.1
+   },
+   {
+    "type": "C",
+    "strike": 170,
+    "qty": -600,
+    "price": 2.1
+   },
+   {
+    "type": "P",
+    "strike": 157.5,
+    "qty": -300,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 162.5,
+    "qty": 300,
+    "price": 3.35
+   }
+  ],
+  "futq": 110,
+  "fute": 164.17,
+  "futx": null,
+  "up": 6,
+  "dn": 6.5,
+  "bd": 3,
+  "nb": 2,
+  "bl": -27,
+  "mml": -50,
+  "upT": -680,
+  "upE": -75,
+  "dnT": 850,
+  "dnE": 1575,
+  "upF": 660,
+  "dnF": -715,
+  "eUT": -70,
+  "eDT": 85,
+  "eUE": 535,
+  "eDE": 810,
+  "status": "OPEN",
+  "note": "open copy of p33 (P162.5 @3.35, investment blank); 3.35 makes upE=-75 consistent"
+ },
+ {
+  "page": 47,
+  "date": "2026-09-22",
+  "tkr": "NBIS",
+  "inv": 18250,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 245,
+    "qty": 200,
+    "price": 7.7
+   },
+   {
+    "type": "C",
+    "strike": 265,
+    "qty": -200,
+    "price": 2.55
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": -400,
+    "price": 3.6
+   },
+   {
+    "type": "P",
+    "strike": 217.5,
+    "qty": 400,
+    "price": 1.15
+   }
+  ],
+  "futq": -100,
+  "fute": 243,
+  "futx": 236.15,
+  "up": 22,
+  "dn": 13,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": 2350,
+  "upE": 3950,
+  "dnT": -1150,
+  "dnE": -50,
+  "upF": -2200,
+  "dnF": 1300,
+  "eUT": 90,
+  "eDT": 90,
+  "eUE": 1690,
+  "eDE": 1190,
+  "booked": 450,
+  "mmpl": 18.5,
+  "apy": 937.0,
+  "end": "2026-09-22",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE"
+ },
+ {
+  "page": 47.5,
+  "date": "2026-09-21",
+  "tkr": "NBIS",
+  "inv": 22000,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 230,
+    "qty": 300,
+    "price": 7.8
+   },
+   {
+    "type": "C",
+    "strike": 247.5,
+    "qty": -300,
+    "price": 2.9
+   },
+   {
+    "type": "P",
+    "strike": 212.5,
+    "qty": -600,
+    "price": 2.65
+   },
+   {
+    "type": "P",
+    "strike": 205,
+    "qty": 600,
+    "price": 1
+   }
+  ],
+  "futq": -120,
+  "fute": 228.33,
+  "futx": 241.5,
+  "up": 19.5,
+  "dn": 15.5,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -100,
+  "upT": 2650,
+  "upE": 4860,
+  "dnT": -1770,
+  "dnE": -390,
+  "upF": -2340,
+  "dnF": 1860,
+  "eUT": 210,
+  "eDT": -10,
+  "eUE": 2420,
+  "eDE": 1370,
+  "booked": 312,
+  "mmpl": 15,
+  "apy": 542.52,
+  "end": "2026-09-22",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "second record on p47; cells confirmed from clearer p55; option cells imply net premium -390 vs -480 from premiums"
+ },
+ {
+  "page": 48,
+  "date": "2026-09-22",
+  "tkr": "NBIS",
+  "inv": 20400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 237.5,
+    "qty": 200,
+    "price": 6.9
+   },
+   {
+    "type": "C",
+    "strike": 257.5,
+    "qty": -200,
+    "price": 1.8
+   },
+   {
+    "type": "P",
+    "strike": 227.5,
+    "qty": -400,
+    "price": 4
+   },
+   {
+    "type": "P",
+    "strike": 215,
+    "qty": 400,
+    "price": 1.1
+   }
+  ],
+  "futq": -120,
+  "fute": 236.31,
+  "futx": null,
+  "up": 21,
+  "dn": 9,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": 2620,
+  "upE": 4140,
+  "dnT": -1038,
+  "dnE": 140,
+  "upF": -2520,
+  "dnF": 1080,
+  "eUT": 40,
+  "eDT": -18,
+  "eUE": 1560,
+  "eDE": 1160,
+  "status": "OPEN",
+  "note": "open copy of p41"
+ },
+ {
+  "page": 49,
+  "date": "2026-09-21",
+  "tkr": "CRCL",
+  "inv": 15645,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 96,
+    "qty": 500,
+    "price": 3.2
+   },
+   {
+    "type": "C",
+    "strike": 102,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 90,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 87,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 95.45,
+  "futx": null,
+  "up": 6.5,
+  "dn": 5.5,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -80,
+  "upT": 1475,
+  "upE": 2850,
+  "dnT": -1000,
+  "dnE": -150,
+  "upF": -1300,
+  "dnF": 1100,
+  "eUT": 95,
+  "eDT": 20,
+  "eUE": 1470,
+  "eDE": 870,
+  "status": "OPEN",
+  "note": "open copy of p43"
+ },
+ {
+  "page": 50,
+  "date": "2026-09-21",
+  "tkr": "HOOD",
+  "inv": 18400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 123,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 130,
+    "qty": -500,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 116,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 113,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 122.13,
+  "futx": null,
+  "up": 7.8,
+  "dn": 6.2,
+  "bd": 2,
+  "nb": 6,
+  "bl": -25,
+  "mml": -50,
+  "upT": 1698,
+  "upE": 3200,
+  "dnT": -1180,
+  "dnE": -300,
+  "upF": -1560,
+  "dnF": 1240,
+  "eUT": 88,
+  "eDT": 10,
+  "eUE": 1590,
+  "eDE": 890,
+  "status": "OPEN",
+  "note": "open copy of p35"
+ },
+ {
+  "page": 51,
+  "date": "2026-09-17",
+  "tkr": "PLTR",
+  "inv": 19540,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 190,
+    "qty": 600,
+    "price": 0.75
+   },
+   {
+    "type": "C",
+    "strike": 185,
+    "qty": -600,
+    "price": 1.55
+   },
+   {
+    "type": "P",
+    "strike": 162.5,
+    "qty": -300,
+    "price": 1
+   },
+   {
+    "type": "P",
+    "strike": 172.5,
+    "qty": 300,
+    "price": 3.45
+   }
+  ],
+  "futq": 120,
+  "fute": 175.42,
+  "futx": 179.57,
+  "up": 10,
+  "dn": 12.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": -1200,
+  "upE": -255,
+  "dnT": 1650,
+  "dnE": 2745,
+  "upF": 1200,
+  "dnF": -1500,
+  "eUT": -50,
+  "eDT": 100,
+  "eUE": 895,
+  "eDE": 1195,
+  "booked": 269,
+  "mmpl": 66.81,
+  "apy": 156.82,
+  "end": "2026-09-21",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "APY cell blurry"
+ },
+ {
+  "page": 52,
+  "date": "2026-09-17",
+  "tkr": "NBIS",
+  "inv": 18560,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 242.5,
+    "qty": 400,
+    "price": 2.4
+   },
+   {
+    "type": "C",
+    "strike": 230,
+    "qty": -400,
+    "price": 4.95
+   },
+   {
+    "type": "P",
+    "strike": 190,
+    "qty": -200,
+    "price": 1.95
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": 200,
+    "price": 6.8
+   }
+  ],
+  "futq": 95,
+  "fute": 216,
+  "futx": 223.9,
+  "up": 14,
+  "dn": 26,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": -1267,
+  "upE": 30,
+  "dnT": 2680,
+  "dnE": 4050,
+  "upF": 1330,
+  "dnF": -2470,
+  "eUT": 3,
+  "eDT": 150,
+  "eUE": 1300,
+  "eDE": 1520,
+  "booked": 235,
+  "mmpl": 81.65,
+  "apy": 622.72,
+  "end": "2026-09-18",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "end date blurry; APY implies 1 day"
+ },
+ {
+  "page": 53,
+  "date": "2026-09-21",
+  "tkr": "HOOD",
+  "inv": 18400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 123,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 130,
+    "qty": -500,
+    "price": 1.6
+   },
+   {
+    "type": "P",
+    "strike": 116,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 113,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 122.13,
+  "futx": null,
+  "up": 7.8,
+  "dn": 6.2,
+  "bd": 2,
+  "nb": 6,
+  "bl": -25,
+  "mml": -50,
+  "upT": 1620,
+  "upE": 3200,
+  "dnT": -1180,
+  "dnE": -300,
+  "upF": -1560,
+  "dnF": 1240,
+  "eUT": 10,
+  "eDT": 10,
+  "eUE": 1590,
+  "eDE": 890,
+  "status": "OPEN",
+  "note": "re-marked copy of p50"
+ },
+ {
+  "page": 54,
+  "date": "2026-09-21",
+  "tkr": "CRCL",
+  "inv": 15645,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 96,
+    "qty": 500,
+    "price": 3.2
+   },
+   {
+    "type": "C",
+    "strike": 102,
+    "qty": -500,
+    "price": 1.5
+   },
+   {
+    "type": "P",
+    "strike": 90,
+    "qty": -1000,
+    "price": 1.4
+   },
+   {
+    "type": "P",
+    "strike": 87,
+    "qty": 1000,
+    "price": 0.7
+   }
+  ],
+  "futq": -200,
+  "fute": 95.45,
+  "futx": null,
+  "up": 6.5,
+  "dn": 5.5,
+  "bd": 1,
+  "nb": 5,
+  "bl": -10,
+  "mml": -80,
+  "upT": 1400,
+  "upE": 2850,
+  "dnT": -1000,
+  "dnE": -150,
+  "upF": -1300,
+  "dnF": 1100,
+  "eUT": 20,
+  "eDT": 20,
+  "eUE": 1470,
+  "eDE": 870,
+  "status": "OPEN",
+  "note": "re-marked copy of p49"
+ },
+ {
+  "page": 55,
+  "date": "2026-09-21",
+  "tkr": "NBIS",
+  "inv": 22000,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 230,
+    "qty": 300,
+    "price": 7.8
+   },
+   {
+    "type": "C",
+    "strike": 247.5,
+    "qty": -300,
+    "price": 2.9
+   },
+   {
+    "type": "P",
+    "strike": 212.5,
+    "qty": -600,
+    "price": 2.65
+   },
+   {
+    "type": "P",
+    "strike": 205,
+    "qty": 600,
+    "price": 1
+   }
+  ],
+  "futq": -120,
+  "fute": 228.35,
+  "futx": null,
+  "up": 19.5,
+  "dn": 15.5,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -100,
+  "upT": 2650,
+  "upE": 4860,
+  "dnT": -1770,
+  "dnE": -390,
+  "upF": -2340,
+  "dnF": 1860,
+  "eUT": 210,
+  "eDT": -10,
+  "eUE": 2420,
+  "eDE": 1370,
+  "status": "OPEN",
+  "note": "open copy of p47 second record"
+ },
+ {
+  "page": 56,
+  "date": "2026-09-17",
+  "tkr": "PLTR",
+  "inv": 19540,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 190,
+    "qty": 600,
+    "price": 0.75
+   },
+   {
+    "type": "C",
+    "strike": 185,
+    "qty": -600,
+    "price": 1.55
+   },
+   {
+    "type": "P",
+    "strike": 162.5,
+    "qty": -300,
+    "price": 1
+   },
+   {
+    "type": "P",
+    "strike": 172.5,
+    "qty": 300,
+    "price": 3.45
+   }
+  ],
+  "futq": 135,
+  "fute": 175.42,
+  "futx": null,
+  "up": 10,
+  "dn": 10,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": -1200,
+  "upE": -255,
+  "dnT": 1650,
+  "dnE": 2745,
+  "upF": 1350,
+  "dnF": -1350,
+  "eUT": 100,
+  "eDT": 250,
+  "eUE": 1045,
+  "eDE": 1345,
+  "status": "OPEN",
+  "note": "what-if variant of p51 with fut 135 and down distance 10"
+ },
+ {
+  "page": 57,
+  "date": "2026-09-17",
+  "tkr": "PLTR",
+  "inv": 19540,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 190,
+    "qty": 600,
+    "price": 0.75
+   },
+   {
+    "type": "C",
+    "strike": 185,
+    "qty": -600,
+    "price": 1.55
+   },
+   {
+    "type": "P",
+    "strike": 162.5,
+    "qty": -300,
+    "price": 1
+   },
+   {
+    "type": "P",
+    "strike": 172.5,
+    "qty": 300,
+    "price": 3.45
+   }
+  ],
+  "futq": 120,
+  "fute": 175.42,
+  "futx": null,
+  "up": 10,
+  "dn": 12.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -12.5,
+  "mml": -50,
+  "upT": -1200,
+  "upE": -255,
+  "dnT": 1650,
+  "dnE": 2745,
+  "upF": 1200,
+  "dnF": -1500,
+  "eUT": -50,
+  "eDT": 100,
+  "eUE": 895,
+  "eDE": 1195,
+  "status": "OPEN",
+  "note": "open copy of p51"
+ },
+ {
+  "page": 58,
+  "date": "2026-09-16",
+  "tkr": "CRCL",
+  "inv": 16400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 88,
+    "qty": 1000,
+    "price": 0.5
+   },
+   {
+    "type": "C",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.15
+   },
+   {
+    "type": "P",
+    "strike": 75,
+    "qty": -500,
+    "price": 0.4
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": 500,
+    "price": 1.65
+   }
+  ],
+  "futq": 225,
+  "fute": 81.4,
+  "futx": 85,
+  "up": 3.6,
+  "dn": 6.4,
+  "bd": 3,
+  "nb": 1,
+  "bl": -16,
+  "mml": -48,
+  "upT": -789,
+  "upE": 25,
+  "dnT": 1620,
+  "dnE": 2525,
+  "upF": 810,
+  "dnF": -1440,
+  "eUT": -27,
+  "eDT": 132,
+  "eUE": 787,
+  "eDE": 1037,
+  "booked": 70,
+  "mmpl": 27,
+  "apy": 215.88,
+  "end": "2026-09-17",
+  "status": "CLOSED",
+  "direction": "UPSIDE"
+ },
+ {
+  "page": 59,
+  "date": "2026-09-16",
+  "tkr": "CRCL",
+  "inv": 16400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 88,
+    "qty": 1000,
+    "price": 0.5
+   },
+   {
+    "type": "C",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.15
+   },
+   {
+    "type": "P",
+    "strike": 75,
+    "qty": -500,
+    "price": 0.4
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": 500,
+    "price": 1.65
+   }
+  ],
+  "futq": 225,
+  "fute": 81.4,
+  "futx": 85,
+  "up": 3.6,
+  "dn": 6.4,
+  "bd": 3,
+  "nb": 1,
+  "bl": -16,
+  "mml": -48,
+  "upT": -789,
+  "upE": 25,
+  "dnT": 1620,
+  "dnE": 2525,
+  "upF": 810,
+  "dnF": -1440,
+  "eUT": -27,
+  "eDT": 132,
+  "eUE": 787,
+  "eDE": 1037,
+  "booked": 70,
+  "mmpl": 27,
+  "apy": 215.88,
+  "end": "2026-09-17",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "duplicate of p58"
+ },
+ {
+  "page": 60,
+  "date": "2026-09-17",
+  "tkr": "SPCX",
+  "inv": 14480,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 157.5,
+    "qty": 300,
+    "price": null
+   },
+   {
+    "type": "C",
+    "strike": 165,
+    "qty": -300,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 146,
+    "qty": -600,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 142,
+    "qty": 600,
+    "price": null
+   }
+  ],
+  "spreads": {
+   "call": 2.05,
+   "put": 0.95
+  },
+  "futq": -95,
+  "fute": 154.85,
+  "futx": null,
+  "up": 10,
+  "dn": 9,
+  "bd": 2,
+  "nb": 8,
+  "bl": -25,
+  "mml": -150,
+  "upT": 1156,
+  "upE": 2055,
+  "dnT": -900,
+  "dnE": -195,
+  "upF": -950,
+  "dnF": 855,
+  "eUT": 56,
+  "eDT": -195,
+  "eUE": 955,
+  "eDE": 510,
+  "status": "OPEN",
+  "note": "entry shown as spread prices (call 2.05 debit, put 0.95 credit); expiry cells imply put credit 0.70"
+ },
+ {
+  "page": 61,
+  "date": "2026-09-17",
+  "tkr": "BE",
+  "inv": 21600,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 282.5,
+    "qty": 200,
+    "price": 11.8
+   },
+   {
+    "type": "C",
+    "strike": 310,
+    "qty": -200,
+    "price": 4.05
+   },
+   {
+    "type": "P",
+    "strike": 255,
+    "qty": -400,
+    "price": 4.1
+   },
+   {
+    "type": "P",
+    "strike": 240,
+    "qty": 400,
+    "price": 1.45
+   }
+  ],
+  "futq": -88,
+  "fute": 280.14,
+  "futx": null,
+  "up": 29.86,
+  "dn": 25.14,
+  "bd": 3,
+  "nb": 6,
+  "bl": -15,
+  "mml": -80,
+  "upT": 2750,
+  "upE": 5010,
+  "dnT": -2310,
+  "dnE": -490,
+  "upF": -2627.68,
+  "dnF": 2212.32,
+  "eUT": 42.32,
+  "eDT": -177.68,
+  "eUE": 2302.32,
+  "eDE": 1642.32,
+  "status": "OPEN",
+  "note": "open copy of p39; long call written 228.5 (282.5 implied)"
+ },
+ {
+  "page": 62,
+  "date": "2026-09-17",
+  "tkr": "NBIS",
+  "inv": 18560,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 242.5,
+    "qty": 200,
+    "price": 8.5
+   },
+   {
+    "type": "C",
+    "strike": 230,
+    "qty": -200,
+    "price": 2.47
+   },
+   {
+    "type": "P",
+    "strike": 190,
+    "qty": -400,
+    "price": 1.95
+   },
+   {
+    "type": "P",
+    "strike": 210,
+    "qty": 400,
+    "price": 6.8
+   }
+  ],
+  "futq": 95,
+  "fute": 216,
+  "futx": null,
+  "up": 14,
+  "dn": 26,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": -1267,
+  "upE": 50,
+  "dnT": 2680,
+  "dnE": 4050,
+  "upF": 1330,
+  "dnF": -2470,
+  "eUT": 3,
+  "eDT": 150,
+  "eUE": 1320,
+  "eDE": 1520,
+  "status": "OPEN",
+  "note": "open copy of p52 with conflicting qty/premium cells"
+ },
+ {
+  "page": 63,
+  "date": "2026-09-16",
+  "tkr": "CRCL",
+  "inv": 16400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 88,
+    "qty": 1000,
+    "price": 0.5
+   },
+   {
+    "type": "C",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.15
+   },
+   {
+    "type": "P",
+    "strike": 75,
+    "qty": -500,
+    "price": 0.4
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": 500,
+    "price": 1.65
+   }
+  ],
+  "futq": 225,
+  "fute": 81.4,
+  "futx": 85,
+  "up": 3.6,
+  "dn": 6.4,
+  "bd": 3,
+  "nb": 1,
+  "bl": -16,
+  "mml": -48,
+  "upT": -789,
+  "upE": 25,
+  "dnT": 1620,
+  "dnE": 2525,
+  "upF": 810,
+  "dnF": -1440,
+  "eUT": -27,
+  "eDT": 132,
+  "eUE": 787,
+  "eDE": 1037,
+  "booked": 70,
+  "mmpl": 27,
+  "apy": 215.88,
+  "end": "2026-09-17",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "duplicate of p58; TOTAL cell 242.9 wrongly adds APY"
+ },
+ {
+  "page": 64,
+  "date": "2026-09-16",
+  "tkr": "PLTR",
+  "inv": 16400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 185,
+    "qty": 400,
+    "price": 0.23
+   },
+   {
+    "type": "C",
+    "strike": 177.5,
+    "qty": -400,
+    "price": 1
+   },
+   {
+    "type": "P",
+    "strike": 157.5,
+    "qty": -200,
+    "price": 0.22
+   },
+   {
+    "type": "P",
+    "strike": 167.5,
+    "qty": 200,
+    "price": 1.85
+   }
+  ],
+  "futq": 110,
+  "fute": 171,
+  "futx": 175.85,
+  "up": 7.5,
+  "dn": 12.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": -800,
+  "upE": 22,
+  "dnT": 1580,
+  "dnE": 2022,
+  "upF": 825,
+  "dnF": -1375,
+  "eUT": -25,
+  "eDT": 155,
+  "eUE": 797,
+  "eDE": 597,
+  "booked": 243,
+  "mmpl": 32,
+  "apy": 612.04,
+  "end": "2026-09-17",
+  "status": "CLOSED",
+  "direction": "UPSIDE"
+ },
+ {
+  "page": 65,
+  "date": "2026-09-17",
+  "tkr": "NBIS",
+  "inv": 18400,
+  "exp": "2026-09-25",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 220,
+    "qty": 200,
+    "price": 6.5
+   },
+   {
+    "type": "C",
+    "strike": 247.5,
+    "qty": -200,
+    "price": 2.47
+   },
+   {
+    "type": "P",
+    "strike": 195,
+    "qty": -400,
+    "price": 3
+   },
+   {
+    "type": "P",
+    "strike": 180,
+    "qty": 400,
+    "price": 1.02
+   }
+  ],
+  "futq": -100,
+  "fute": 217.2,
+  "futx": 212,
+  "up": 30.3,
+  "dn": 22.2,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": 3010,
+  "upE": 5150,
+  "dnT": -2040,
+  "dnE": -356,
+  "upF": -3030,
+  "dnF": 2220,
+  "eUT": -80,
+  "eDT": 120,
+  "eUE": 2060,
+  "eDE": 1804,
+  "booked": 410,
+  "mmpl": 31,
+  "apy": 874.81,
+  "end": "2026-09-17",
+  "status": "CLOSED",
+  "direction": "UPSIDE",
+  "note": "premiums give net -14, expiry cells imply -350; fut exit below entry yet UPSIDE"
+ },
+ {
+  "page": 66,
+  "date": "2026-09-16",
+  "tkr": "PLTR",
+  "inv": 16400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 185,
+    "qty": 400,
+    "price": 0.23
+   },
+   {
+    "type": "C",
+    "strike": 177.5,
+    "qty": -400,
+    "price": 1
+   },
+   {
+    "type": "P",
+    "strike": 157.5,
+    "qty": -200,
+    "price": 0.22
+   },
+   {
+    "type": "P",
+    "strike": 167.5,
+    "qty": 200,
+    "price": 1.85
+   }
+  ],
+  "futq": 110,
+  "fute": 171,
+  "futx": null,
+  "up": 7.5,
+  "dn": 12.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": -800,
+  "upE": 22,
+  "dnT": 1580,
+  "dnE": 2022,
+  "upF": 825,
+  "dnF": -1375,
+  "eUT": -25,
+  "eDT": 155,
+  "eUE": 797,
+  "eDE": 597,
+  "status": "OPEN",
+  "note": "open copy of p64"
+ },
+ {
+  "page": 67,
+  "date": "2026-09-10",
+  "tkr": "MSTR",
+  "inv": 24300,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 130,
+    "qty": 500,
+    "price": 6
+   },
+   {
+    "type": "C",
+    "strike": 140,
+    "qty": -500,
+    "price": 2.8
+   },
+   {
+    "type": "P",
+    "strike": 122,
+    "qty": -1000,
+    "price": 2.25
+   },
+   {
+    "type": "P",
+    "strike": 117,
+    "qty": 1000,
+    "price": 1.05
+   }
+  ],
+  "futq": -200,
+  "fute": 130.51,
+  "futx": 125,
+  "up": 10,
+  "dn": 8,
+  "bd": 3,
+  "nb": 3,
+  "bl": -27,
+  "mml": -150,
+  "upT": 2270,
+  "upE": 4600,
+  "dnT": -1580,
+  "dnE": -400,
+  "upF": -2000,
+  "dnF": 1600,
+  "eUT": 120,
+  "eDT": -130,
+  "eUE": 2450,
+  "eDE": 1050,
+  "booked": 139,
+  "mmpl": 163.49,
+  "apy": 39.77,
+  "end": "2026-09-16",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "APY cell inconsistent with investment/days (implies ~46k capital)"
+ },
+ {
+  "page": 68,
+  "date": "2026-09-14",
+  "tkr": "BE",
+  "inv": 20330,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 290,
+    "qty": 400,
+    "price": 1.1
+   },
+   {
+    "type": "C",
+    "strike": 275,
+    "qty": -400,
+    "price": 3.2
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": -200,
+    "price": 1.95
+   },
+   {
+    "type": "P",
+    "strike": 250,
+    "qty": 200,
+    "price": 7.7
+   }
+  ],
+  "futq": 90,
+  "fute": 254,
+  "futx": 274.7,
+  "up": 21,
+  "dn": 24,
+  "bd": 3,
+  "nb": 6,
+  "bl": -15,
+  "mml": -80,
+  "upT": -2005,
+  "upE": -310,
+  "dnT": 2330,
+  "dnE": 3700,
+  "upF": 1890,
+  "dnF": -2160,
+  "eUT": -195,
+  "eDT": 90,
+  "eUE": 1500,
+  "eDE": 1460,
+  "booked": 200,
+  "mmpl": 48,
+  "apy": 222.63,
+  "end": "2026-09-16",
+  "status": "CLOSED",
+  "direction": "UPSIDE"
+ },
+ {
+  "page": 69,
+  "date": "2026-09-16",
+  "tkr": "NBIS",
+  "inv": 8675,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 215,
+    "qty": 200,
+    "price": 5.7
+   },
+   {
+    "type": "C",
+    "strike": 225,
+    "qty": -200,
+    "price": 2.55
+   },
+   {
+    "type": "P",
+    "strike": 205,
+    "qty": -400,
+    "price": 2.85
+   },
+   {
+    "type": "P",
+    "strike": 197.5,
+    "qty": 400,
+    "price": 1.3
+   }
+  ],
+  "futq": -90,
+  "fute": 215,
+  "futx": null,
+  "up": 10,
+  "dn": 10,
+  "bd": 4,
+  "nb": 12,
+  "bl": -16,
+  "mml": -60,
+  "upT": 1000,
+  "upE": 2000,
+  "dnT": -800,
+  "dnE": 0,
+  "upF": -900,
+  "dnF": 900,
+  "eUT": 40,
+  "eDT": 40,
+  "eUE": 1040,
+  "eDE": 840,
+  "status": "OPEN"
+ },
+ {
+  "page": 70,
+  "date": "2026-09-16",
+  "tkr": "CRCL",
+  "inv": 16700,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 88,
+    "qty": 1000,
+    "price": 0.5
+   },
+   {
+    "type": "C",
+    "strike": 85,
+    "qty": -1000,
+    "price": 1.15
+   },
+   {
+    "type": "P",
+    "strike": 75,
+    "qty": -500,
+    "price": 0.4
+   },
+   {
+    "type": "P",
+    "strike": 80,
+    "qty": 500,
+    "price": 1.65
+   }
+  ],
+  "futq": 225,
+  "fute": 81.4,
+  "futx": null,
+  "up": 3.6,
+  "dn": 6.4,
+  "bd": 3,
+  "nb": 1,
+  "bl": -16,
+  "mml": -48,
+  "upT": -789,
+  "upE": 25,
+  "dnT": 1620,
+  "dnE": 2525,
+  "upF": 810,
+  "dnF": -1440,
+  "eUT": -27,
+  "eDT": 132,
+  "eUE": 787,
+  "eDE": 1037,
+  "status": "OPEN",
+  "note": "open copy of p58 (investment 16700)"
+ },
+ {
+  "page": 71,
+  "date": "2026-09-16",
+  "tkr": "PLTR",
+  "inv": 16400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 185,
+    "qty": 400,
+    "price": 0.23
+   },
+   {
+    "type": "C",
+    "strike": 177.5,
+    "qty": -400,
+    "price": 1
+   },
+   {
+    "type": "P",
+    "strike": 157.5,
+    "qty": -200,
+    "price": 0.22
+   },
+   {
+    "type": "P",
+    "strike": 167.5,
+    "qty": 200,
+    "price": 1.85
+   }
+  ],
+  "futq": 120,
+  "fute": 171,
+  "futx": null,
+  "up": 7.5,
+  "dn": 13.5,
+  "bd": 2,
+  "nb": 3,
+  "bl": -22.5,
+  "mml": -50,
+  "upT": 1410,
+  "upE": 2022,
+  "dnT": -800,
+  "dnE": 22,
+  "upF": 900,
+  "dnF": -1620,
+  "eUT": 2260,
+  "eDT": -2470,
+  "eUE": 2872,
+  "eDE": -1648,
+  "status": "OPEN",
+  "note": "broken copy: up/down option cells swapped and net cells add instead of subtract; excluded from validation"
+ },
+ {
+  "page": 72,
+  "date": "2026-09-10",
+  "tkr": "HOOD",
+  "inv": 18800,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 115,
+    "qty": 500,
+    "price": 3.6
+   },
+   {
+    "type": "C",
+    "strike": 122,
+    "qty": -500,
+    "price": 1.35
+   },
+   {
+    "type": "P",
+    "strike": 108,
+    "qty": -1000,
+    "price": 1.7
+   },
+   {
+    "type": "P",
+    "strike": 104,
+    "qty": 1000,
+    "price": 0.75
+   }
+  ],
+  "futq": -200,
+  "fute": 114.1,
+  "futx": 109.1,
+  "up": 8,
+  "dn": 6,
+  "bd": 2,
+  "nb": 6,
+  "bl": -25,
+  "mml": -120,
+  "upT": 1747,
+  "upE": 3425,
+  "dnT": -1088,
+  "dnE": -75,
+  "upF": -1600,
+  "dnF": 1200,
+  "eUT": 27,
+  "eDT": -8,
+  "eUE": 1705,
+  "eDE": 1005,
+  "booked": 182,
+  "mmpl": 81.97,
+  "apy": 102.5,
+  "end": "2026-09-15",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "small blurry text; premiums give net -175 vs -75 in cells"
+ },
+ {
+  "page": 73,
+  "date": "2026-09-10",
+  "tkr": "SPCX",
+  "inv": 22400,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 152.5,
+    "qty": 500,
+    "price": null
+   },
+   {
+    "type": "C",
+    "strike": 160,
+    "qty": -500,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 143,
+    "qty": -1000,
+    "price": null
+   },
+   {
+    "type": "P",
+    "strike": 139,
+    "qty": 1000,
+    "price": null
+   }
+  ],
+  "spreads": {
+   "call": 2.0,
+   "put": 0.95
+  },
+  "futq": -170,
+  "fute": 149.3,
+  "futx": 143,
+  "up": 10,
+  "dn": 7,
+  "bd": 2,
+  "nb": 8,
+  "bl": -25,
+  "mml": -150,
+  "upT": 1873,
+  "upE": 3655,
+  "dnT": -1226,
+  "dnE": -95,
+  "upF": -1700,
+  "dnF": 1190,
+  "eUT": 23,
+  "eDT": -186,
+  "eUE": 1805,
+  "eDE": 945,
+  "booked": 25,
+  "mmpl": 112.53,
+  "apy": 21.7,
+  "end": "2026-09-15",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "entry shown as spread prices; APY cell implies ~10 days"
+ },
+ {
+  "page": 74,
+  "date": "2026-09-10",
+  "tkr": "AMD",
+  "inv": 20830,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 507.5,
+    "qty": 100,
+    "price": 14.95
+   },
+   {
+    "type": "C",
+    "strike": 537.5,
+    "qty": -100,
+    "price": 5
+   },
+   {
+    "type": "P",
+    "strike": 482.5,
+    "qty": -200,
+    "price": 5.78
+   },
+   {
+    "type": "P",
+    "strike": 467.5,
+    "qty": 200,
+    "price": 2.89
+   }
+  ],
+  "futq": -40,
+  "fute": 506.5,
+  "futx": 482.35,
+  "up": 30,
+  "dn": 24,
+  "bd": 2,
+  "nb": 6,
+  "bl": -25,
+  "mml": -150,
+  "upT": 1385,
+  "upE": 2575,
+  "dnT": -1045,
+  "dnE": -431,
+  "upF": -1200,
+  "dnF": 960,
+  "eUT": 35,
+  "eDT": -235,
+  "eUE": 1225,
+  "eDE": 379,
+  "booked": 60,
+  "mmpl": 42.36,
+  "apy": 44.84,
+  "end": "2026-09-14",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE"
+ },
+ {
+  "page": 75,
+  "date": "2026-09-14",
+  "tkr": "BE",
+  "inv": 20330,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 290,
+    "qty": 200,
+    "price": 1.1
+   },
+   {
+    "type": "C",
+    "strike": 275,
+    "qty": -200,
+    "price": 3.2
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": -400,
+    "price": 1.95
+   },
+   {
+    "type": "P",
+    "strike": 250,
+    "qty": 400,
+    "price": 7.7
+   }
+  ],
+  "futq": 90,
+  "fute": 254,
+  "futx": null,
+  "up": 21,
+  "dn": 24,
+  "bd": 3,
+  "nb": 6,
+  "bl": -15,
+  "mml": -80,
+  "upT": -2005,
+  "upE": -310,
+  "dnT": 2330,
+  "dnE": 3700,
+  "upF": 1890,
+  "dnF": -2160,
+  "eUT": -195,
+  "eDT": 90,
+  "eUE": 1500,
+  "eDE": 1460,
+  "status": "OPEN",
+  "note": "open copy of p68 with qty written 200/400 (P&L cells match 400/200)"
+ },
+ {
+  "page": 76,
+  "date": "2026-09-14",
+  "tkr": "BE",
+  "inv": 20330,
+  "exp": "2026-09-18",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 290,
+    "qty": 200,
+    "price": 1.1
+   },
+   {
+    "type": "C",
+    "strike": 275,
+    "qty": -200,
+    "price": 3.2
+   },
+   {
+    "type": "P",
+    "strike": 230,
+    "qty": -400,
+    "price": 1.95
+   },
+   {
+    "type": "P",
+    "strike": 250,
+    "qty": 400,
+    "price": 7.7
+   }
+  ],
+  "futq": 90,
+  "fute": 254,
+  "futx": null,
+  "up": 21,
+  "dn": 24,
+  "bd": 3,
+  "nb": 6,
+  "bl": -15,
+  "mml": -80,
+  "upT": -2005,
+  "upE": -310,
+  "dnT": 2300,
+  "dnE": 3700,
+  "upF": 1890,
+  "dnF": -2160,
+  "eUT": -195,
+  "eDT": 60,
+  "eUE": 1500,
+  "eDE": 1460,
+  "status": "OPEN",
+  "note": "re-marked copy of p75"
+ },
+ {
+  "page": 77,
+  "date": "2026-09-03",
+  "tkr": "HOOD",
+  "inv": 22000,
+  "exp": "2026-09-11",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 124,
+    "qty": 500,
+    "price": 4.55
+   },
+   {
+    "type": "C",
+    "strike": 133,
+    "qty": -500,
+    "price": 1.9
+   },
+   {
+    "type": "P",
+    "strike": 115,
+    "qty": -1000,
+    "price": 1.77
+   },
+   {
+    "type": "P",
+    "strike": 110,
+    "qty": 1000,
+    "price": 0.72
+   }
+  ],
+  "futq": -200,
+  "fute": 121.34,
+  "futx": 117.5,
+  "up": 9,
+  "dn": 8,
+  "bd": 2,
+  "nb": 8,
+  "bl": -25,
+  "mml": -120,
+  "upT": 1980,
+  "upE": 4250,
+  "dnT": -1720,
+  "dnE": -275,
+  "upF": -1800,
+  "dnF": 1600,
+  "eUT": 60,
+  "eDT": -240,
+  "eUE": 2330,
+  "eDE": 1205,
+  "booked": 446,
+  "mmpl": 135.49,
+  "apy": 160.57,
+  "end": "2026-09-09",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE"
+ },
+ {
+  "page": 78,
+  "date": "2026-09-03",
+  "tkr": "MSTR",
+  "inv": 21400,
+  "exp": "2026-09-11",
+  "legs": [
+   {
+    "type": "C",
+    "strike": 141,
+    "qty": 500,
+    "price": 5.8
+   },
+   {
+    "type": "C",
+    "strike": 152.5,
+    "qty": -500,
+    "price": 2.5
+   },
+   {
+    "type": "P",
+    "strike": 131,
+    "qty": -1000,
+    "price": 2.25
+   },
+   {
+    "type": "P",
+    "strike": 127,
+    "qty": 1000,
+    "price": 1.25
+   }
+  ],
+  "futq": -180,
+  "fute": 139.92,
+  "futx": 134.42,
+  "up": 12.5,
+  "dn": 9,
+  "bd": 3,
+  "nb": 3,
+  "bl": -27,
+  "mml": -150,
+  "upT": 2457,
+  "upE": 5200,
+  "dnT": -1650,
+  "dnE": -550,
+  "upF": -2250,
+  "dnF": 1620,
+  "eUT": 57,
+  "eDT": -180,
+  "eUE": 2800,
+  "eDE": 920,
+  "booked": 210,
+  "mmpl": 121.12,
+  "apy": 43.54,
+  "end": "2026-09-09",
+  "status": "CLOSED",
+  "direction": "DOWNSIDE",
+  "note": "dnE read 550; -550 consistent with net cell. APY cell inconsistent (~94 expected)"
+ }
+]

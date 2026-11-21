@@ -1,0 +1,40 @@
+# Options Strategy Intelligence Terminal — separate API and static frontend.
+# Singapore region: lower latency from India, and Binance's futures API blocks US-hosted servers.
+services:
+  - type: web
+    name: osit-api
+    runtime: python
+    region: singapore
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: ALPHAVANTAGE_API_KEY
+        sync: false
+      - key: TRADIER_TOKEN
+        sync: false
+      - key: TRADIER_SANDBOX
+        value: "false"
+      - key: OPTIONS_PROVIDERS
+        value: alphavantage,tradier,cboe
+      - key: APP_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: "*"
+  - type: web
+    name: osit-terminal
+    runtime: static
+    rootDir: frontend
+    buildCommand: echo "window.OSIT_API = \"$API_URL\";" > js/config.js
+    staticPublishPath: .
+    envVars:
+      - key: API_URL          # public URL of osit-api, e.g. https://osit-api.onrender.com
+        sync: false

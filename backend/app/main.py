@@ -1,0 +1,304 @@
+from __future__ import annotations
+import asyncio
+import hashlib
+import hmac
+import traceback
+from datetime import date
+from fastapi import FastAPI, HTTPException, Request, Depends, Body
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import select, insert, delete, update
+from .config import settings
+from . import db, market, service, pdf_replay, backtest
+from .providers import universe, perps
+from .providers.base import ProviderError, now_iso
+from .engine import analytics
+from .engine.portfolio import Leg, Hedge, Params, evaluate, options_pnl
+from .engine.pdf_rules import PDF, apy
+
+app = FastAPI(title="Options Strategy Intelligence Terminal API", version="1.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.on_event("startup")
+def _startup():
+    db.init()
+
+
+def _token() -> str:
+    return hmac.new(settings.session_secret.encode(), settings.app_password.encode(), hashlib.sha256).hexdigest()
+
+
+async def auth(request: Request):
+    if not settings.app_password:
+        return
+    if request.headers.get("x-app-token") != _token():
+        raise HTTPException(401, "Login required")
+
+
+@app.exception_handler(ProviderError)
+async def _perr(_, e: ProviderError):
+    return JSONResponse(status_code=502, content={"error": str(e), "type": "data_provider"})
+
+
+@app.exception_handler(ValueError)
+async def _verr(_, e: ValueError):
+    return JSONResponse(status_code=400, content={"error": str(e)})
+
+
+@app.post("/api/auth/login")
+async def login(body: dict = Body(...)):
+    if not settings.app_password:
+        return {"token": "", "auth": False}
+    if not hmac.compare_digest(str(body.get("password", "")), settings.app_password):
+        raise HTTPException(401, "Wrong password")
+    return {"token": _token(), "auth": True}
+
+
+@app.get("/api/health")
+async def health():
+    return {"ok": True, "time": now_iso(), "auth_required": bool(settings.app_password)}
+
+
+@app.get("/api/status", dependencies=[Depends(auth)])
+async def status():
+    return {"time": now_iso(), "configured": {
+        "alphavantage": bool(settings.alphavantage_key), "tradier": bool(settings.tradier_token),
+        "tradier_mode": "sandbox (delayed)" if settings.tradier_sandbox else "production",
+        "options_provider_order": settings.options_providers, "database": settings.database_url.split(":")[0]},
+        "providers": market.STATUS,
+        "notes": {
+            "alphavantage": "Realtime options require the 600 or 1200 requests/min premium plan; otherwise the API returns sample data, which this app detects and rejects.",
+            "cboe": "Public Cboe delayed quotes (~15 min). Always labelled DELAYED.",
+            "tradier": "Real-time with a funded brokerage account token; sandbox tokens are delayed.",
+            "yahoo": "Used only for daily bars / fallback spot. Not exchange-grade real-time; never used for options.",
+            "hyperliquid": "Public info API; includes HIP-3 builder dexes (e.g. trade.xyz stock perps).",
+            "binance": "Public USDⓈ-M API; TradFi stock perps. Binance blocks some server regions (e.g. US).",
+        }}
+
+
+@app.get("/api/symbols/search", dependencies=[Depends(auth)])
+async def sym_search(q: str):
+    return {"results": await universe.search(q)}
+
+
+@app.get("/api/symbols/count", dependencies=[Depends(auth)])
+async def sym_count():
+    u = await universe.all_symbols()
+    return {"source": u["source"], "count": len(u["symbols"])}
+
+
+@app.get("/api/quote/{symbol}", dependencies=[Depends(auth)])
+async def quote(symbol: str):
+    return await market.spot(symbol.upper())
+
+
+@app.get("/api/expirations/{symbol}", dependencies=[Depends(auth)])
+async def expirations(symbol: str):
+    return await market.expirations(symbol.upper())
+
+
+@app.get("/api/chain/{symbol}/{expiry}", dependencies=[Depends(auth)])
+async def chain(symbol: str, expiry: str):
+    sym = symbol.upper()
+    oc = await market.options_all(sym)
+    sp = await market.spot(sym)
+    S = oc.get("spot") or sp["price"]
+    T = service.years_to_expiry(expiry)
+    ch = await market.chain(sym, expiry, S, T)
+    from .engine import bs
+    for q in ch["quotes"]:  # model Greeks where the provider gave none
+        if q.get("iv") and q.get("delta") is None:
+            g = bs.greeks(q["kind"], S, q["strike"], T, q["iv"], settings.risk_free)
+            q.update({k: g[k] for k in ("delta", "gamma", "theta", "vega")}, greeks_source="model")
+    return service._clean({**ch, "spot": S, "spot_quote": sp, "T_years": T})
+
+
+@app.get("/api/analysis/{symbol}/{expiry}", dependencies=[Depends(auth)])
+async def analysis(symbol: str, expiry: str):
+    m = await service.gather_market(symbol, expiry)
+    ana = analytics.market_analysis(m["bars"]["bars"], m["chain"]["quotes"], m["chain_spot"], m["T"])
+    return service._clean({"symbol": m["symbol"], "expiry": expiry, "spot": m["spot"], "chain_spot": m["chain_spot"], "analysis": ana,
+                           "hedges": m["hedges"], "events": m["events"], "daily_provider": m["bars"]["provider"],
+                           "bars": m["bars"]["bars"][-120:], "chain_provider": m["chain"]["provider"], "realtime": m["chain"]["realtime"]})
+
+
+@app.get("/api/hedges/{symbol}", dependencies=[Depends(auth)])
+async def hedges(symbol: str):
+    sp = await market.spot(symbol.upper())
+    return await market.hedges(symbol.upper(), sp["price"])
+
+
+@app.post("/api/strategy/generate", dependencies=[Depends(auth)])
+async def generate(body: dict = Body(...)):
+    try:
+        return await service.generate(body["symbol"], body["expiry"], body)
+    except (ProviderError, ValueError):
+        raise
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        raise HTTPException(500, f"Engine error: {e}")
+
+
+@app.post("/api/strategy/evaluate", dependencies=[Depends(auth)])
+async def evaluate_custom(body: dict = Body(...)):
+    return await service.evaluate_custom(body["symbol"], body["expiry"], body)
+
+
+@app.post("/api/scanner", dependencies=[Depends(auth)])
+async def scanner(body: dict = Body(...)):
+    syms = [s.upper().strip() for s in body.get("symbols", []) if s.strip()][:25]
+    sem = asyncio.Semaphore(4)
+
+    async def one(sym):
+        async with sem:
+            row = {"symbol": sym}
+            try:
+                ex = await market.expirations(sym)
+                exp = ex["expirations"][0] if ex["expirations"] else None
+                # nearest expiry with >= 2 days
+                for e in ex["expirations"]:
+                    if (date.fromisoformat(e) - date.today()).days >= 2:
+                        exp = e
+                        break
+                row.update(expiry=exp, provider=ex["provider"], realtime=ex["realtime"])
+                m = await service.gather_market(sym, exp)
+                a = analytics.market_analysis(m["bars"]["bars"], m["chain"]["quotes"], m["chain_spot"], m["T"])
+                inst = m["hedges"]["instruments"]
+                row.update(spot=m["chain_spot"], atm_iv=a["atm_iv"], hv20=a["hv20"], atr_pct=a["atr_pct"],
+                           em=a["expected_move"]["iv_1sigma"], trend=a["trend"]["label"], iv_hv=a["iv_hv_ratio"],
+                           hedge=inst[0]["venue"] + " " + inst[0]["symbol"] if inst else None,
+                           funding_apr=inst[0].get("funding_apr") if inst else None,
+                           events=len(m["events"]["events"]), events_known=m["events"]["available"],
+                           usable_quotes=sum(1 for q in m["chain"]["quotes"] if q.get("usable")))
+            except Exception as e:  # noqa: BLE001
+                row["error"] = str(e)[:300]
+            return row
+    rows = await asyncio.gather(*[one(s) for s in syms])
+    return service._clean({"rows": rows, "at": now_iso()})
+
+
+# ---------------- PDF history ----------------
+@app.get("/api/pdf/records", dependencies=[Depends(auth)])
+async def pdf_records():
+    return {"records": pdf_replay.RECS}
+
+
+@app.get("/api/pdf/validation", dependencies=[Depends(auth)])
+async def pdf_validation():
+    return pdf_replay.replay_all()
+
+
+@app.get("/api/pdf/summary", dependencies=[Depends(auth)])
+async def pdf_summary():
+    return {**pdf_replay.summary(), "rules": PDF}
+
+
+@app.post("/api/backtest", dependencies=[Depends(auth)])
+async def run_backtest(body: dict = Body(...)):
+    return service._clean(await backtest.run(body["symbol"].upper(), body["start"], body["end"],
+                                              capital=float(body.get("capital", 15000))))
+
+
+# ---------------- Live monitor (saved strategies) ----------------
+@app.get("/api/monitor", dependencies=[Depends(auth)])
+async def monitor_list():
+    with db.engine.begin() as c:
+        rows = c.execute(select(db.strategies).order_by(db.strategies.c.id.desc())).mappings().all()
+    return {"strategies": [dict(r) | {"created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]}
+
+
+@app.post("/api/monitor", dependencies=[Depends(auth)])
+async def monitor_save(body: dict = Body(...)):
+    with db.engine.begin() as c:
+        r = c.execute(insert(db.strategies).values(created_at=db.now(), symbol=body["symbol"].upper(), expiry=body["expiry"],
+                                                   label=body.get("label", ""), status="OPEN", legs=body["legs"],
+                                                   futures=body.get("futures"), params=body.get("params"),
+                                                   snapshot=body.get("snapshot")))
+        return {"id": r.inserted_primary_key[0]}
+
+
+@app.delete("/api/monitor/{sid}", dependencies=[Depends(auth)])
+async def monitor_delete(sid: int):
+    with db.engine.begin() as c:
+        c.execute(delete(db.strategies).where(db.strategies.c.id == sid))
+    return {"ok": True}
+
+
+@app.get("/api/monitor/{sid}/mark", dependencies=[Depends(auth)])
+async def monitor_mark(sid: int):
+    with db.engine.begin() as c:
+        s = c.execute(select(db.strategies).where(db.strategies.c.id == sid)).mappings().first()
+    if not s:
+        raise HTTPException(404, "not found")
+    sym, exp = s["symbol"], s["expiry"]
+    oc = await market.options_all(sym)
+    sp = await market.spot(sym)
+    S = oc.get("spot") or sp["price"]
+    T = service.years_to_expiry(exp)
+    ch = await market.chain(sym, exp, S, T)
+    qmap = {(q["kind"], q["strike"]): q for q in ch["quotes"]}
+    rows, legs = [], []
+    for l in s["legs"]:
+        q = qmap.get((l["kind"], float(l["strike"])))
+        mid = q and q.get("mid")
+        close_px = q and (q.get("bid") if l["qty"] > 0 else q.get("ask"))
+        rows.append({**l, "mid_now": mid, "close_px": close_px, "stale": q and q.get("stale"),
+                     "mtm_mid": l["qty"] * (mid - l["entry"]) if mid is not None else None,
+                     "mtm_exec": l["qty"] * (close_px - l["entry"]) if close_px is not None else None})
+        legs.append(Leg(kind=l["kind"], strike=float(l["strike"]), qty=float(l["qty"]), entry=float(l["entry"]),
+                        iv=q and q.get("iv"), bid=q and q.get("bid"), ask=q and q.get("ask")))
+    fut = s["futures"] or {}
+    mark = S
+    if fut.get("symbol"):
+        d = await perps.discover(sym, sp["price"])
+        inst = next((i for i in d["instruments"] if i["symbol"] == fut["symbol"]), None)
+        mark = (inst or {}).get("mark") or S
+    fq, fe = float(fut.get("qty") or 0), float(fut.get("entry") or S)
+    p = Params(**{k: v for k, v in (s["params"] or {}).items() if k in Params.__dataclass_fields__})
+    ev = evaluate(legs, Hedge(qty=fq, entry=fe), S, T, p, basis=mark - S)
+    opt_mid = sum(r["mtm_mid"] or 0 for r in rows)
+    opt_exec = sum(r["mtm_exec"] or 0 for r in rows)
+    fut_pnl = fq * (mark - fe)
+    return service._clean({"id": sid, "symbol": sym, "expiry": exp, "spot": S, "futures_mark": mark, "legs": rows,
+                           "options_mtm_mid": opt_mid, "options_mtm_exec": opt_exec, "futures_mtm": fut_pnl,
+                           "total_mid": opt_mid + fut_pnl, "total_exec": opt_exec + fut_pnl,
+                           "greeks": ev["greeks"]["net"], "targets": ev["targets"], "provider": ch["provider"],
+                           "realtime": ch["realtime"], "at": now_iso()})
+
+
+# ---------------- Trade journal ----------------
+@app.get("/api/journal", dependencies=[Depends(auth)])
+async def journal_list():
+    with db.engine.begin() as c:
+        rows = c.execute(select(db.journal).order_by(db.journal.c.id.desc())).mappings().all()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["created_at"] = d["created_at"].isoformat() if d["created_at"] else None
+        tot = (d.get("booked_pnl") or 0) + (d.get("mm_pnl") or 0)
+        d["total_pnl"] = tot
+        if d.get("end_date") and d.get("date") and d.get("investment"):
+            days = (date.fromisoformat(d["end_date"]) - date.fromisoformat(d["date"])).days
+            d["apy"] = apy(tot, d["investment"], days)
+        out.append(d)
+    return {"entries": out}
+
+
+@app.post("/api/journal", dependencies=[Depends(auth)])
+async def journal_add(body: dict = Body(...)):
+    cols = {c.name for c in db.journal.columns} - {"id", "created_at"}
+    vals = {k: v for k, v in body.items() if k in cols}
+    with db.engine.begin() as c:
+        if body.get("id"):
+            c.execute(update(db.journal).where(db.journal.c.id == int(body["id"])).values(**vals))
+            return {"id": int(body["id"])}
+        r = c.execute(insert(db.journal).values(created_at=db.now(), **vals))
+        return {"id": r.inserted_primary_key[0]}
+
+
+@app.delete("/api/journal/{jid}", dependencies=[Depends(auth)])
+async def journal_delete(jid: int):
+    with db.engine.begin() as c:
+        c.execute(delete(db.journal).where(db.journal.c.id == jid))
+    return {"ok": True}

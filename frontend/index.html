@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options Strategy Intelligence Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" id="rail">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>OSIT</strong><small>Options Strategy Intelligence Terminal</small></div></div>
+    <nav id="nav" aria-label="Pages"></nav>
+  </aside>
+  <div class="main">
+    <header class="cmdbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Open navigation">☰</button>
+      <div class="field ticker-field">
+        <label for="tickerInput">Ticker</label>
+        <input id="tickerInput" autocomplete="off" spellcheck="false" placeholder="Any US stock, e.g. AAPL">
+        <ul id="tickerResults" class="dropdown" role="listbox" hidden></ul>
+      </div>
+      <div class="field">
+        <label for="expirySelect">Expiry</label>
+        <select id="expirySelect" disabled><option>Choose a ticker first</option></select>
+      </div>
+      <button id="generateBtn" class="primary" disabled>Analyse &amp; generate strategy</button>
+      <div class="status" id="dataStatus" aria-live="polite"><span class="dot"></span><span>No data loaded</span></div>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/pages-analyse.js"></script>
+<script src="js/pages-build.js"></script>
+<script src="js/pages-track.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

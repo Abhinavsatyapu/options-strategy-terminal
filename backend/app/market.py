@@ -1,0 +1,157 @@
+"""Provider orchestration: tries providers in order, records which one served each dataset and why others failed."""
+from __future__ import annotations
+from datetime import date, datetime, timezone
+from .config import settings
+from .providers import alphavantage as av, cboe, tradier, yahoo, perps
+from .providers.base import ProviderError, NotEntitled, now_iso
+from .engine.risk import quote_issues
+from .engine import bs
+
+STATUS: dict = {}  # dataset -> provider status, surfaced on Settings & Data page
+
+
+def _note(dataset, provider, ok, msg=None, realtime=None):
+    STATUS.setdefault(dataset, {})[provider] = {"ok": ok, "message": msg, "realtime": realtime, "at": now_iso()}
+
+
+async def options_all(symbol: str) -> dict:
+    """Full chain from the first provider that returns real data."""
+    errors = {}
+    for name in settings.options_providers:
+        try:
+            if name == "alphavantage":
+                if not av.enabled():
+                    raise ProviderError("no API key")
+                c = await av.options_all(symbol)
+            elif name == "cboe":
+                c = await cboe.options_all(symbol)
+            elif name == "tradier":
+                if not tradier.enabled():
+                    raise ProviderError("no token")
+                exps = await tradier.expirations(symbol)
+                c = {"provider": tradier.NAME, "realtime": not settings.tradier_sandbox, "expirations": exps, "lazy": True,
+                     "delay_minutes": 0 if not settings.tradier_sandbox else 15, "fetched_at": now_iso(), "quotes": []}
+            else:
+                continue
+            _note("options", name, True, None, c.get("realtime"))
+            c["fallback_errors"] = errors
+            return c
+        except NotEntitled as e:
+            errors[name] = f"not entitled: {e}"
+            _note("options", name, False, str(e))
+        except Exception as e:  # noqa: BLE001
+            errors[name] = str(e)
+            _note("options", name, False, str(e))
+    raise ProviderError("No options provider returned data for %s: %s" % (symbol, errors))
+
+
+async def expirations(symbol: str) -> dict:
+    c = await options_all(symbol)
+    exps = c.get("expirations") or sorted({q["expiry"] for q in c["quotes"] if q.get("expiry")})
+    today = date.today().isoformat()
+    exps = [e for e in exps if e >= today]
+    return {"symbol": symbol.upper(), "expirations": exps, "provider": c["provider"], "realtime": c["realtime"],
+            "delay_minutes": c.get("delay_minutes"), "fetched_at": c["fetched_at"], "fallback_errors": c.get("fallback_errors")}
+
+
+async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
+    c = await options_all(symbol)
+    if c.get("lazy"):
+        cc = await tradier.chain(symbol, expiry)
+        quotes = cc["quotes"]
+    else:
+        quotes = [dict(q) for q in c["quotes"] if q.get("expiry") == expiry]
+    exps = c.get("expirations") or sorted({q["expiry"] for q in c["quotes"]})
+    if expiry not in exps:
+        raise ProviderError(f"Expiry {expiry} is not listed for {symbol}. Listed: {', '.join(exps[:12])}")
+    delayed = not c["realtime"]
+    now = datetime.now(timezone.utc)
+    r = settings.risk_free
+    for q in quotes:
+        iss = quote_issues(q, delayed, now)
+        if q.get("multiplier") is None:
+            iss.append("adjusted/non-standard contract")
+        # IV: provider IV if sane, else solve from mid
+        if (not q.get("iv") or q["iv"] <= 0 or q["iv"] > 5) and q.get("mid") and T > 0:
+            q["iv"] = bs.implied_vol(q["kind"], q["mid"], spot, q["strike"], T, r)
+            q["iv_source"] = "solved from mid"
+        elif q.get("iv"):
+            q["iv_source"] = c["provider"]
+        if not q.get("iv"):
+            iss.append("no implied volatility")
+        q["issues"] = iss
+        q["stale"] = any(i.startswith("stale") for i in iss)
+        q["usable"] = all(i.startswith("stale") for i in iss)  # stale is flagged, not silently dropped
+    strikes = sorted({q["strike"] for q in quotes})
+    missing = [k for k in strikes if not any(q["strike"] == k and q["kind"] == "C" for q in quotes)
+               or not any(q["strike"] == k and q["kind"] == "P" for q in quotes)]
+    return {"symbol": symbol.upper(), "expiry": expiry, "provider": c["provider"], "realtime": c["realtime"],
+            "delay_minutes": c.get("delay_minutes"), "fetched_at": c["fetched_at"], "as_of": c.get("as_of"),
+            "quotes": sorted(quotes, key=lambda q: (q["strike"], q["kind"])), "strikes": strikes,
+            "strikes_missing_a_side": missing, "fallback_errors": c.get("fallback_errors")}
+
+
+async def spot(symbol: str) -> dict:
+    errors = {}
+    order = []
+    if tradier.enabled():
+        order.append(("tradier", tradier.quote))
+    if av.enabled():
+        order.append(("alphavantage", av.quote))
+    order += [("cboe", cboe.quote), ("yahoo", yahoo.quote)]
+    best = None
+    for name, fn in order:
+        try:
+            q = await fn(symbol)
+            _note("quote", name, True, None, q.get("realtime"))
+            if q.get("realtime"):
+                q["fallback_errors"] = errors
+                return q
+            best = best or q
+        except Exception as e:  # noqa: BLE001
+            errors[name] = str(e)
+            _note("quote", name, False, str(e))
+    if best:
+        best["fallback_errors"] = errors
+        return best
+    raise ProviderError(f"No price for {symbol}: {errors}")
+
+
+async def daily(symbol: str) -> dict:
+    errors = {}
+    order = []
+    if av.enabled():
+        order.append(("alphavantage", av.daily))
+    if tradier.enabled():
+        order.append(("tradier", tradier.daily))
+    order.append(("yahoo", yahoo.daily))
+    for name, fn in order:
+        try:
+            b = await fn(symbol)
+            _note("daily", name, True)
+            return {"provider": name, "bars": b, "errors": errors}
+        except Exception as e:  # noqa: BLE001
+            errors[name] = str(e)
+            _note("daily", name, False, str(e))
+    return {"provider": None, "bars": [], "errors": errors}
+
+
+async def events(symbol: str, expiry: str) -> dict:
+    if not av.enabled():
+        return {"available": False, "events": [], "message": "Earnings calendar needs ALPHAVANTAGE_API_KEY — event risk UNKNOWN"}
+    try:
+        ev = await av.earnings(symbol)
+        today = date.today().isoformat()
+        hits = [e for e in ev if today <= e["date"] <= expiry]
+        return {"available": True, "events": hits, "next": ev[0] if ev else None}
+    except Exception as e:  # noqa: BLE001
+        return {"available": False, "events": [], "message": f"Earnings lookup failed: {e} — event risk UNKNOWN"}
+
+
+async def hedges(symbol: str, spot_px: float | None) -> dict:
+    d = await perps.discover(symbol, spot_px)
+    for k, v in d["errors"].items():
+        _note("perps", k, False, v)
+    if d["instruments"]:
+        _note("perps", "discovery", True)
+    return d

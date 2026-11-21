@@ -1,0 +1,65 @@
+import math, random, asyncio, pytest
+from app.engine import bs, strategy as S_
+from app.engine.portfolio import Leg, Hedge, Params, options_pnl, evaluate, pdf_targets
+from app.engine.hedge import hedge_report
+from app import pdf_replay
+
+def test_bs_put_call_parity():
+    S,K,T,s,r=100,105,0.1,0.5,0.04
+    c=bs.price("C",S,K,T,s,r); p=bs.price("P",S,K,T,s,r)
+    assert abs((c-p)-(S-K*math.exp(-r*T)))<1e-9
+    iv=bs.implied_vol("C",c,S,K,T,r); assert abs(iv-s)<1e-4
+
+def test_crwv_page1_exact():
+    legs=[Leg("C",101,1000,0.45),Leg("C",97,-1000,1.15),Leg("P",86,-500,0.55),Leg("P",92,500,2.2)]
+    p=Params(mm_reserve=-30)
+    assert options_pnl(legs,97,0,p)==pytest.approx(-125)
+    assert options_pnl(legs,86,0,p)==pytest.approx(2875)
+    t=pdf_targets(legs,Hedge(270,92.6),92.6,0,p)
+    assert t["up_fut"]==pytest.approx(1188) and t["down_fut"]==pytest.approx(-1782)
+    assert t["est_up_net_expiry"]==pytest.approx(1033) and t["est_down_net_expiry"]==pytest.approx(1063)
+
+def test_replay_rates():
+    s=pdf_replay.replay_all()["summary"]
+    assert s["fut_up"]["rate"]>0.97 and s["net_up_expiry"]["rate"]>0.95
+    assert s["futures_rule"]["rate"]>0.8
+
+def test_summary():
+    s=pdf_replay.summary(); assert s["unique_closed"]>=25
+
+def synth_chain(S=100.0, iv=0.6, T=5/365, step=1.0, skew=0.15, seed=1):
+    random.seed(seed); qs=[]
+    k=S*0.7
+    while k<=S*1.3:
+        k=round(k/step)*step
+        vol=iv*(1+skew*abs(math.log(k/S))*5)
+        for kind in "CP":
+            m=bs.price(kind,S,k,T,vol)
+            if m<0.02: continue
+            sp=max(0.02,m*0.04)
+            qs.append({"kind":kind,"strike":k,"bid":round(m-sp/2,2),"ask":round(m+sp/2,2),"mid":m,"iv":vol,"oi":500,
+                       "multiplier":100,"contract":f"X{kind}{k}","usable":True})
+        k+=step
+    return qs
+
+@pytest.mark.parametrize("S,iv,dte,step",[(100,0.6,4,1),(240,0.8,7,2.5),(500,0.45,9,5),(25,0.9,3,0.5),(180,0.35,14,2.5)])
+def test_generator_obeys_pdf_rules(S,iv,dte,step):
+    T=dte/365; qs=synth_chain(S,iv,T,step)
+    p=Params(capital=15000)
+    c,err=S_.enumerate_candidates(qs,S,T,p)
+    assert c, err
+    best=c[0]; n=S_.size_candidate(best,S,p)
+    legs,h,hr,ev=S_.finalize(best,n,S,T,p,None,S)
+    assert len(legs)==4
+    deb=[l for l in legs if l.qty>0 and abs(l.qty)==n*100]
+    cr=[l for l in legs if abs(l.qty)==2*n*100]
+    assert len(deb)==1 and len(cr)==2                       # 2:1 credit:debit
+    debit_kind=deb[0].kind
+    assert (h.qty<0)==(debit_kind=="C")                     # futures opposite debit spread
+    t=ev["targets"]
+    assert min(t["est_up_net_expiry"]-t["mm_reserve"],t["est_down_net_expiry"]-t["mm_reserve"])>0
+    # today nets roughly balanced
+    assert abs(t["est_up_net_today"]-t["est_down_net_today"]) < 0.5*max(abs(t["est_up_net_expiry"]),abs(t["est_down_net_expiry"]))
+    # hedge report arithmetic
+    assert hr["net_delta"]==pytest.approx(hr["options_delta"]+h.qty)
+    assert ev["max"]["unbounded_loss_upside"] == (debit_kind=="C" or sum(l.qty for l in legs if l.kind=="C")+h.qty<0)

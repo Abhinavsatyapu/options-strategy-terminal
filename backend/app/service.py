@@ -1,0 +1,232 @@
+"""Strategy generation service: live data -> PDF methodology -> report."""
+from __future__ import annotations
+import asyncio
+import math
+from dataclasses import asdict, replace
+from datetime import datetime, timezone, date
+from zoneinfo import ZoneInfo
+from . import market
+from .config import settings
+from .engine import analytics, strategy as S_, bs
+from .engine.portfolio import Leg, Hedge, Params, evaluate, legs_to_dict
+from .engine.hedge import hedge_report, round_toward_zero, lot_step
+from .engine.risk import strategy_checks
+from .engine.pdf_rules import PDF, default_mm_reserve, nice_basket_distance
+
+ET = ZoneInfo("America/New_York")
+
+
+def years_to_expiry(expiry: str, now: datetime | None = None) -> float:
+    now = now or datetime.now(timezone.utc)
+    y, m, d = map(int, expiry.split("-"))
+    exp = datetime(y, m, d, 16, 0, tzinfo=ET)
+    return max((exp - now).total_seconds() / (365 * 86400), 1 / (365 * 24))
+
+
+def _clean(o):
+    """Make floats JSON-safe (NaN/inf -> None) recursively."""
+    if isinstance(o, float):
+        return None if (math.isnan(o) or math.isinf(o)) else o
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
+
+
+async def gather_market(symbol: str, expiry: str):
+    symbol = symbol.upper()
+    spot_task = asyncio.create_task(market.spot(symbol))
+    bars_task = asyncio.create_task(market.daily(symbol))
+    ev_task = asyncio.create_task(market.events(symbol, expiry))
+    sp = await spot_task
+    oc = await market.options_all(symbol)
+    # price the chain against the chain provider's own underlying when it has one (keeps IV consistent with quotes)
+    chain_spot = oc.get("spot") or sp["price"]
+    T = years_to_expiry(expiry)
+    ch = await market.chain(symbol, expiry, chain_spot, T)
+    hedges_task = asyncio.create_task(market.hedges(symbol, sp["price"]))
+    bars, events, hedges = await bars_task, await ev_task, await hedges_task
+    return {"symbol": symbol, "spot": sp, "chain_spot": chain_spot, "T": T, "chain": ch, "bars": bars, "events": events, "hedges": hedges}
+
+
+def _params(opts: dict, S: float) -> Params:
+    return Params(r=settings.risk_free, capital=float(opts.get("capital") or 15000),
+                  commission_per_contract=float(opts.get("commission", 0.65)),
+                  perp_fee_rate=float(opts.get("perp_fee_rate", 0.00045)),
+                  mm_reserve=float(opts["mm_reserve"]) if opts.get("mm_reserve") not in (None, "") else default_mm_reserve(S),
+                  futures_leverage=float(opts.get("futures_leverage", 5)))
+
+
+def _window_loss(ev, S, em, k=2.0):
+    lo, hi = S - k * em, S + k * em
+    pts = [p for p in ev["expiry_curve"] if lo <= p["S"] <= hi]
+    return min((p["total"] for p in pts), default=None)
+
+
+def _config_summary(name, label, legs, hr, ev, S, em, capital, hedge_available):
+    t = ev["targets"]
+    wl = _window_loss(ev, S, em)
+    worst_t = min(t["est_up_net_expiry"], t["est_down_net_expiry"])
+    od = hr["options_delta"]
+    eff = 1 - abs(hr["net_delta"]) / abs(od) if abs(od) > 1e-9 else None
+    marg = ev["margin"]["total"]
+    score = (worst_t + 0.5 * (wl if wl is not None else 0)) / max(marg, 1) * 100
+    return {"id": name, "label": label,
+            "legs": [f"{'+' if l.qty > 0 else '−'}{abs(l.contracts):g} {l.strike:g}{l.kind}" for l in legs],
+            "futures_qty": hr["qty"], "net_premium": ev["net_premium_mid"], "net_premium_natural": ev["net_premium_natural"],
+            "capital_required": marg, "greeks": ev["greeks"]["net"],
+            "up_expiry_net": t["est_up_net_expiry"], "down_expiry_net": t["est_down_net_expiry"],
+            "up_today_net": t["est_up_net_today"], "down_today_net": t["est_down_net_today"],
+            "max_profit": ev["max"]["max_profit"], "max_loss": ev["max"]["max_loss"],
+            "max_loss_in_range": ev["max"]["max_loss_in_range"], "loss_within_2sigma": wl,
+            "unbounded_loss": ev["max"]["unbounded_loss_upside"], "risk_reward": ev["risk_reward_in_range"],
+            "hedge_efficiency": eff, "score": score,
+            "score_formula": "(min(up,down expiry net) + 0.5 × worst P&L within ±2σ at expiry) / capital required × 100"}
+
+
+async def generate(symbol: str, expiry: str, opts: dict) -> dict:
+    m = await gather_market(symbol, expiry)
+    S = m["chain_spot"]
+    T = m["T"]
+    ch = m["chain"]
+    quotes = ch["quotes"]
+    ana = analytics.market_analysis(m["bars"]["bars"], quotes, S, T)
+    p = _params(opts, S)
+    direction = (opts.get("direction") or "auto").upper()
+    direction = "auto" if direction == "AUTO" else direction
+    sig = opts.get("sigma_range") or PDF["target_sigma_range"]["value"]
+    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction if direction != "auto" else "auto", sigma_range=sig)
+    inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
+    if opts.get("hedge_symbol"):
+        inst = next((i for i in m["hedges"]["instruments"] if i["symbol"] == opts["hedge_symbol"]), inst)
+    fut_px = (inst or {}).get("mark") or S
+    base = {"symbol": m["symbol"], "expiry": expiry, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "data": {"spot": m["spot"], "chain_provider": ch["provider"], "chain_realtime": ch["realtime"],
+                     "chain_delay_minutes": ch["delay_minutes"], "chain_fetched_at": ch["fetched_at"], "chain_as_of": ch.get("as_of"),
+                     "chain_spot": S, "daily_provider": m["bars"]["provider"], "fallback_errors": ch.get("fallback_errors"),
+                     "events": m["events"], "stale_quotes": sum(1 for q in quotes if q.get("stale")),
+                     "unusable_quotes": sum(1 for q in quotes if not q.get("usable")), "quotes": len(quotes)},
+            "market": ana, "hedge_venues": m["hedges"], "T_years": T, "dte_days": T * 365}
+    if not cands:
+        base["error"] = err or "No candidate satisfied the PDF design (both targets profitable at expiry) with usable quotes."
+        return _clean(base)
+    best = cands[0]
+    n = int(opts.get("debit_contracts") or S_.size_candidate(best, S, p))
+    legs, h, hr, ev = S_.finalize(best, n, S, T, p, inst, fut_px)
+    em = ana["expected_move"]["iv_1sigma"] or S * 0.05
+    why = S_.explain(best, legs, hr, S, T, em, ana["atm_iv"] or 0, n, p)
+    checks = strategy_checks(legs, h, ev, p.capital, bool(inst), m["events"]["events"], expiry, not ch["realtime"])
+    if not m["events"]["available"]:
+        checks.append({"level": "warn", "code": "EVENTS_UNKNOWN", "message": m["events"]["message"]})
+    stale_legs = [f"{l.strike:g}{l.kind}" for l in legs for q in quotes if q.get("contract") == l.contract and q.get("stale")]
+    if stale_legs:
+        checks.append({"level": "warn", "code": "STALE", "message": f"Stale quotes on {', '.join(stale_legs)} (market closed or illiquid) — prices not executable now."})
+    # funding carry to expiry
+    funding = None
+    if inst and inst.get("funding_rate") is not None:
+        periods = T * 365 * 24 / inst["funding_interval_h"]
+        funding = {"rate": inst["funding_rate"], "interval_h": inst["funding_interval_h"], "periods_to_expiry": periods,
+                   "est_pnl_to_expiry": -h.qty * fut_px * inst["funding_rate"] * periods,
+                   "note": "Positive funding: longs pay shorts. Assumes the current rate persists."}
+    # basket / market-making parameters (PDF columns)
+    mm = {"basket_distance": float(opts.get("basket_distance") or nice_basket_distance(S)),
+          "total_baskets": int(opts.get("total_baskets") or 6), "total_mm_loss_reserve": p.mm_reserve,
+          "note": "Grid P&L is realised separately in the PDF and is not forecast; the reserve is subtracted from every net estimate."}
+    # ---- comparison A-D ------------------------------------------------------------
+    comps = [_config_summary("A", "PDF methodology (best-ranked)", legs, hr, ev, S, em, p.capital, bool(inst))]
+    alt = next((c for c in cands[1:] if len({(l.kind, l.strike) for l in c["legs"]} ^ {(l.kind, l.strike) for l in best["legs"]}) >= 4), None)
+    if alt:
+        nb = S_.size_candidate(alt, S, p)
+        lb, hb, hrb, evb = S_.finalize(alt, nb, S, T, p, inst, fut_px)
+        comps.append(_config_summary("B", "Alternative strikes (next-best distinct set)", lb, hrb, evb, S, em, p.capital, bool(inst)))
+    # C: alternative quantity ratio 1.5:1 on A's strikes
+    deb_l = [l for l in best["legs"] if l.qty > 0 and l.qty == l.multiplier][0]
+    try:
+        qmap = {(q["kind"], q["strike"]): q for q in quotes}
+        lk = deb_l
+        dk = next(l for l in best["legs"] if l.kind == lk.kind and l.qty < 0)
+        ck = next(l for l in best["legs"] if l.kind != lk.kind and l.qty < 0)
+        wk = next(l for l in best["legs"] if l.kind != lk.kind and l.qty > 0)
+        n2 = max(2, n - n % 2)
+        unitC = S_.build_unit(best["direction"], qmap[(lk.kind, lk.strike)], qmap[(dk.kind, dk.strike)], qmap[(ck.kind, ck.strike)], qmap[(wk.kind, wk.strike)], 2, 1.5)
+        candC = {"direction": best["direction"], "legs": unitC, "metrics": {}}
+        lc, hc, hrc, evc = S_.finalize(candC, n2 // 2, S, T, p, inst, fut_px)
+        comps.append(_config_summary("C", "Alternative quantities (credit 1.5× debit)", lc, hrc, evc, S, em, p.capital, bool(inst)))
+    except Exception:  # noqa: BLE001
+        pass
+    ld, hd, hrd, evd = S_.finalize(best, n, S, T, p, inst, fut_px, hedge_method="delta")
+    comps.append(_config_summary("D1", "Same legs, delta-neutral futures hedge", ld, hrd, evd, S, em, p.capital, bool(inst)))
+    le, he, hre, eve = S_.finalize(best, n, S, T, p, inst, fut_px, hedge_scale=0.75)
+    comps.append(_config_summary("D2", "Same legs, 0.75× PDF hedge", le, hre, eve, S, em, p.capital, bool(inst)))
+    rec = max(comps, key=lambda c: c["score"])
+    trend = ana["trend"]["label"]
+    risks = [
+        f"Beyond ${max(l.strike for l in legs if l.kind == 'C'):g} (upside) or below ${min(l.strike for l in legs if l.kind == 'P'):g} (downside) the futures leg is no longer offset by option payoff."
+        + (" " + ev["max"]["note"] + "." if ev["max"].get("note") else ""),
+        "‘Today’ P&L uses Black-Scholes with current leg IVs; an IV move changes it before expiry.",
+        "Perp and stock trade on different hours; perp basis and funding move independently of the options.",
+        "Early assignment is possible on short in-the-money American options.",
+    ]
+    invalid = [
+        f"Price closes beyond the debit spread's short strike ({next(l.strike for l in legs if l.qty < 0 and l.kind == ('C' if best['direction'] == 'BULL' else 'P')):g}) — futures loss accelerates while option gain is capped.",
+        "Any short leg's bid disappears or spreads widen past limits (cannot exit at modelled prices).",
+        "Earnings or a corporate event is scheduled before expiry.",
+        "No hedge venue is available or perp price deviates >5% from the stock.",
+        "Today-balanced P&L drifts so one target becomes negative at expiry after re-pricing.",
+    ]
+    report = dict(base)
+    report.update({
+        "direction": best["direction"], "trend_context": trend,
+        "legs": legs_to_dict(legs), "why": why, "debit_contracts": n,
+        "hedge": hr, "hedge_instrument": inst, "futures_price": fut_px, "basis": fut_px - S,
+        "evaluation": ev, "funding": funding, "market_making": mm,
+        "params": asdict(p), "checks": checks,
+        "comparison": comps, "recommended": rec["id"],
+        "recommendation": {
+            "suggested": rec["label"], "id": rec["id"],
+            "why_strategy": (f"{best['direction'].title()} form chosen: it scored highest among {len(cands)} PDF-valid candidates "
+                             f"(both targets profitable at expiry). Trend context: {trend}."),
+            "why_strikes": why, "why_futures": why["futures"], "risks": risks, "invalidation": invalid,
+            "pdf_rules_applied": {k: v for k, v in PDF.items()},
+        },
+        "candidates_evaluated": len(cands),
+        "top_candidates": [{"direction": c["direction"], "legs": [f"{'+' if l.qty > 0 else '−'}{abs(l.contracts):g} {l.strike:g}{l.kind}" for l in c["legs"]],
+                            **{k: c["metrics"][k] for k in ("score", "worst", "eUE", "eDE", "net_premium", "F_unit", "edge_after_costs")}}
+                           for c in cands[:10]],
+    })
+    return _clean(report)
+
+
+async def evaluate_custom(symbol: str, expiry: str, body: dict) -> dict:
+    """Payoff simulator: user-edited legs / premiums / futures. Re-prices with live IVs when available."""
+    m_sp = await market.spot(symbol)
+    oc = await market.options_all(symbol)
+    S = float(body.get("spot") or oc.get("spot") or m_sp["price"])
+    T = years_to_expiry(expiry)
+    if body.get("days_forward"):
+        T = max(T - float(body["days_forward"]) / 365, 0)
+    ch = await market.chain(symbol, expiry, S, years_to_expiry(expiry))
+    qmap = {(q["kind"], q["strike"]): q for q in ch["quotes"]}
+    p = _params(body, S)
+    legs = []
+    for l in body["legs"]:
+        q = qmap.get((l["kind"], float(l["strike"])))
+        entry = l.get("entry")
+        if entry in (None, ""):
+            if not q or q.get("mid") is None:
+                raise ValueError(f"No live quote for {l['strike']}{l['kind']} on {expiry}; enter a premium manually.")
+            entry = q["mid"]
+        iv = l.get("iv") or (q and q.get("iv")) or (bs.implied_vol(l["kind"], float(entry), S, float(l["strike"]), T, p.r) if T > 0 else None)
+        legs.append(Leg(kind=l["kind"], strike=float(l["strike"]), qty=float(l["qty"]), entry=float(entry), iv=iv,
+                        bid=q and q.get("bid"), ask=q and q.get("ask"), contract=q and q.get("contract")))
+    fq = float(body.get("futures_qty") or 0)
+    fe = float(body.get("futures_entry") or S)
+    h = Hedge(qty=fq, entry=fe)
+    ev = evaluate(legs, h, S, T, p, basis=fe - S)
+    sc = [l for l in legs if l.kind == "C" and l.qty < 0]
+    spp = [l for l in legs if l.kind == "P" and l.qty < 0]
+    hr = hedge_report(legs, S, T, p, sc[0].strike if sc else S * 1.05, spp[0].strike if spp else S * 0.95, None) if legs else None
+    checks = strategy_checks(legs, h, ev, p.capital, True, [], expiry, not ch["realtime"]) if legs else []
+    return _clean({"symbol": symbol.upper(), "expiry": expiry, "spot": S, "T_years": T, "legs": legs_to_dict(legs),
+                   "evaluation": ev, "hedge": hr, "checks": checks, "chain_provider": ch["provider"], "realtime": ch["realtime"]})

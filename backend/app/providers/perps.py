@@ -1,0 +1,113 @@
+"""Hedge-instrument discovery: Hyperliquid (incl. HIP-3 builder dexes such as trade.xyz) and Binance USDⓈ-M TradFi perps.
+Public endpoints, no keys. Every match is sanity-checked against the stock price to reject name collisions."""
+from __future__ import annotations
+import asyncio
+from .base import client, CACHE, ProviderError, fnum, now_iso
+
+HL = "https://api.hyperliquid.xyz/info"
+BN = "https://fapi.binance.com"
+MAX_DEVIATION = 0.05
+
+
+async def _hl(body):
+    r = await client().post(HL, json=body)
+    if r.status_code != 200:
+        raise ProviderError(f"Hyperliquid HTTP {r.status_code}")
+    return r.json()
+
+
+async def hl_dexes():
+    async def fetch():
+        j = await _hl({"type": "perpDexs"})
+        return [""] + [d["name"] for d in j if d and d.get("name")]
+    return await CACHE.get(("hl_dexes",), 3600, fetch)
+
+
+async def hl_dex_ctx(dex):
+    async def fetch():
+        body = {"type": "metaAndAssetCtxs"}
+        if dex:
+            body["dex"] = dex
+        meta, ctxs = await _hl(body)
+        return list(zip(meta.get("universe", []), ctxs))
+    return await CACHE.get(("hl_ctx", dex), 8, fetch)
+
+
+async def hyperliquid(ticker: str) -> list[dict]:
+    t = ticker.upper()
+    out = []
+    dexes = await hl_dexes()
+    res = await asyncio.gather(*[hl_dex_ctx(d) for d in dexes], return_exceptions=True)
+    for dex, rows in zip(dexes, res):
+        if isinstance(rows, Exception):
+            continue
+        for u, c in rows:
+            name = u.get("name", "")
+            base = name.split(":")[-1].upper()
+            if base != t or u.get("isDelisted"):
+                continue
+            szd = int(u.get("szDecimals", 0))
+            out.append({"venue": "Hyperliquid" + (f" ({dex})" if dex else ""), "symbol": name, "type": "perpetual",
+                        "mark": fnum(c.get("markPx")), "oracle": fnum(c.get("oraclePx")), "mid": fnum(c.get("midPx")),
+                        "funding_rate": fnum(c.get("funding")), "funding_interval_h": 1,
+                        "open_interest": fnum(c.get("openInterest")), "day_volume_usd": fnum(c.get("dayNtlVlm")),
+                        "max_leverage": u.get("maxLeverage"), "lot_step": 10 ** (-szd), "unit_shares": 1.0,
+                        "contract_multiplier": 1, "fetched_at": now_iso()})
+    return out
+
+
+async def _bn_info():
+    async def fetch():
+        r = await client().get(BN + "/fapi/v1/exchangeInfo")
+        if r.status_code != 200:
+            raise ProviderError(f"Binance HTTP {r.status_code} (Binance blocks some regions, e.g. US)")
+        return r.json()
+    return await CACHE.get(("bn_info",), 3600, fetch)
+
+
+async def binance(ticker: str) -> list[dict]:
+    info = await _bn_info()
+    want = {f"{ticker.upper()}USDT", f"{ticker.upper()}USDC"}
+    out = []
+    for s in info.get("symbols", []):
+        if s.get("symbol") not in want or s.get("status") != "TRADING" or "PERPETUAL" not in str(s.get("contractType", "")):
+            continue
+        f = {x["filterType"]: x for x in s.get("filters", [])}
+        lot = fnum((f.get("LOT_SIZE") or {}).get("stepSize")) or 1
+        r = await client().get(BN + "/fapi/v1/premiumIndex", params={"symbol": s["symbol"]})
+        pi = r.json() if r.status_code == 200 else {}
+        out.append({"venue": "Binance USDⓈ-M", "symbol": s["symbol"], "type": "perpetual",
+                    "underlying_type": s.get("underlyingType"), "underlying_subtype": s.get("underlyingSubType"),
+                    "mark": fnum(pi.get("markPrice")), "index": fnum(pi.get("indexPrice")),
+                    "funding_rate": fnum(pi.get("lastFundingRate")), "funding_interval_h": 8,
+                    "next_funding_ms": pi.get("nextFundingTime"), "lot_step": lot, "unit_shares": 1.0,
+                    "min_qty": fnum((f.get("LOT_SIZE") or {}).get("minQty")),
+                    "min_notional": fnum((f.get("MIN_NOTIONAL") or {}).get("notional")),
+                    "max_leverage": None, "contract_multiplier": 1, "fetched_at": now_iso()})
+    return out
+
+
+async def discover(ticker: str, spot: float | None) -> dict:
+    found, errors = [], {}
+    for name, fn in (("Hyperliquid", hyperliquid), ("Binance", binance)):
+        try:
+            found += await fn(ticker)
+        except Exception as e:  # noqa: BLE001
+            errors[name] = str(e)
+    usable, rejected = [], []
+    for i in found:
+        px = i.get("mark") or i.get("oracle")
+        if not px:
+            i["reject_reason"] = "no mark price"
+            rejected.append(i)
+        elif spot and abs(px / spot - 1) > MAX_DEVIATION:
+            i["reject_reason"] = f"price {px:.2f} is {abs(px / spot - 1):.0%} from stock {spot:.2f} — likely a different asset"
+            rejected.append(i)
+        else:
+            i["basis"] = (px - spot) if spot else None
+            if i.get("funding_rate") is not None:
+                i["funding_apr"] = i["funding_rate"] * (24 / i["funding_interval_h"]) * 365
+            usable.append(i)
+    usable.sort(key=lambda x: -(x.get("day_volume_usd") or x.get("open_interest") or 0))
+    return {"ticker": ticker.upper(), "instruments": usable, "rejected": rejected, "errors": errors,
+            "available": bool(usable), "checked": ["Hyperliquid (all perp dexes)", "Binance USDⓈ-M"]}
