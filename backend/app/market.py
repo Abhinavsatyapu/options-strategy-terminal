@@ -62,18 +62,21 @@ def _short(msg: str) -> str:
 
 
 def weekly_default(exps: list[str], today: date | None = None) -> str | None:
-    """PDF expiries are all Friday weeklies with 2–9 days to expiry. Pick the nearest such Friday
-    (Thursday when Friday is a holiday); otherwise the nearest Friday at least 2 days out."""
-    today = today or date.today()
-    def dte(e):
-        return (date.fromisoformat(e) - today).days
-    fri = [e for e in exps if date.fromisoformat(e).weekday() == 4 or
-           (date.fromisoformat(e).weekday() == 3 and (date.fromisoformat(e) + timedelta(days=1)).isoformat() not in exps)]
-    inwin = [e for e in fri if 2 <= dte(e) <= 9]
-    if inwin:
-        return min(inwin, key=dte)
-    later = [e for e in fri if dte(e) >= 2]
-    return min(later, key=dte) if later else (exps[0] if exps else None)
+    """Your rule: Mon/Tue (and Sat/Sun) -> this week's Friday; Wed/Thu/Fri -> next week's Friday.
+    'Today' is the US Eastern date. If that Friday is not listed (market holiday), use the listed day just before it
+    in the same week, else the next listed Friday."""
+    from zoneinfo import ZoneInfo
+    today = today or datetime.now(ZoneInfo("America/New_York")).date()
+    wd = today.weekday()
+    to_fri = (4 - wd) % 7
+    target = today + timedelta(days=to_fri + (7 if wd in (2, 3, 4) else 0))
+    if target.isoformat() in exps:
+        return target.isoformat()
+    same_week = [e for e in exps if target - timedelta(days=4) <= date.fromisoformat(e) < target and date.fromisoformat(e) > today]
+    if same_week:
+        return max(same_week)
+    later = [e for e in exps if date.fromisoformat(e) > target and date.fromisoformat(e).weekday() == 4]
+    return min(later) if later else (exps[0] if exps else None)
 
 
 async def expirations(symbol: str) -> dict:
@@ -83,7 +86,7 @@ async def expirations(symbol: str) -> dict:
     exps = [e for e in exps if e >= today]
     wk = {e: date.fromisoformat(e).weekday() == 4 for e in exps}
     return {"symbol": symbol.upper(), "expirations": exps, "weekly": wk, "default": weekly_default(exps),
-            "default_rule": "Friday weekly with 2–9 days to expiry (all PDF trades)", "provider": c["provider"], "realtime": c["realtime"],
+            "default_rule": "Mon/Tue: this Friday; Wed/Thu/Fri: next week's Friday (weekly expiry, as in the PDF)", "provider": c["provider"], "realtime": c["realtime"],
             "delay_minutes": c.get("delay_minutes"), "fetched_at": c["fetched_at"], "fallback_errors": c.get("fallback_errors")}
 
 

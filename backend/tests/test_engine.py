@@ -91,3 +91,15 @@ def test_engine_reproduces_pdf_hood_page72_exactly():
     n=S_.size_candidate(c[0],S,pp); legs,h,hr,ev=S_.finalize(c[0],n,S,T,pp,None,S)
     got=sorted((l.kind,l.strike,int(l.qty)) for l in legs)
     assert got==sorted([("C",115,500),("C",122,-500),("P",108,-1000),("P",104,1000)]) and h.qty==-200
+
+
+def test_weekly_expiry_rule():
+    from datetime import date
+    from app.market import weekly_default
+    e=["2026-11-23","2026-11-25","2026-11-27","2026-12-04","2026-12-11"]
+    assert weekly_default(e,date(2026,11,23))=="2026-11-27"   # Monday -> this Friday
+    assert weekly_default(e,date(2026,11,24))=="2026-11-27"   # Tuesday -> this Friday
+    assert weekly_default(e,date(2026,11,25))=="2026-12-04"   # Wednesday -> next Friday
+    assert weekly_default(e,date(2026,11,27))=="2026-12-04"   # Friday -> next Friday
+    assert weekly_default(e,date(2026,11,21))=="2026-11-27"   # Saturday -> coming Friday
+    assert weekly_default(["2026-04-02","2026-04-09"],date(2026,3,30))=="2026-04-02"  # Good Friday holiday -> Thursday

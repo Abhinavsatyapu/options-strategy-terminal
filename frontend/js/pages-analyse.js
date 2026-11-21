@@ -10,6 +10,11 @@ OSIT.pages.overview = {
     v.innerHTML = `<h1>Overview</h1><p class="sub">Where the data is coming from, the current strategy at a glance, and what the PDF history says.</p>
       <div class="grid g2"><section class="panel" id="ovData"><h3>Data connections</h3><span class="spin"></span></section>
       <section class="panel" id="ovPdf"><h3>PDF methodology</h3><span class="spin"></span></section></div>
+      <section class="panel" style="margin-top:14px"><h3>P&amp;L views</h3><div class="row">
+        <a class="btnlink" href="#strategy">Strategy generator: E. P&amp;L scenarios</a>
+        <a class="btnlink" href="#expiry">Expiry P&amp;L analyzer (sheet columns)</a>
+        <a class="btnlink" href="#simulator">Payoff simulator (chart)</a>
+        <a class="btnlink" href="#monitor">Live monitor (running P&amp;L)</a></div></section>
       <section class="panel" style="margin-top:14px" id="ovStrat"></section>`;
     document.getElementById("ovStrat").innerHTML = r && !r.error ? stratSnapshot(r) : `<h3>Current strategy</h3>${needSelection()}`;
     if (r && !r.error) drawPayoff(document.getElementById("ovChart"), r.evaluation, r.evaluation.targets, r.data.chain_spot);
