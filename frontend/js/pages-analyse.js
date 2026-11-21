@@ -138,8 +138,8 @@ function renderReport() {
   if (!r) { el.innerHTML = needSelection(); return; }
   if (r.error) { el.innerHTML = errorBox(r.error, "Try another expiry, widen capital, or check the Options chain page for missing quotes.") + marketBlock(r); return; }
   const ev = r.evaluation, t = ev.targets, h = r.hedge, m = ev.max;
-  el.innerHTML = `
-  <div class="grid g4">
+  el.innerHTML = decisionBlock(r) + `
+  <div class="grid g4" style="margin-top:14px">
     <div class="metric panel"><span class="v">${r.direction === "BULL" ? "Bull" : "Bear"} form</span><span class="k">${esc(r.recommendation.why_strategy)}</span></div>
     <div class="metric panel"><span class="v">${signed(Math.min(t.est_up_net_expiry, t.est_down_net_expiry))}</span><span class="k">worse of the two expiry targets (after MM reserve)</span></div>
     <div class="metric panel"><span class="v">${m.max_loss == null ? '<span class="neg">Unbounded</span>' : signed(m.max_loss)}</span><span class="k">maximum loss at expiry${m.max_loss == null ? " (above top strike)" : ""}</span></div>
@@ -147,7 +147,7 @@ function renderReport() {
   </div>
   <section class="panel" style="margin-top:14px"><h3>Payoff</h3><div id="repChart"></div></section>
   ${marketBlock(r)}
-  <section class="panel" style="margin-top:14px"><h3>B. Four-leg strategy</h3>${legsTable(r.legs)}
+  <section class="panel" style="margin-top:14px"><h3>B. Selected four-leg strategy</h3>${legsTable(r.legs)}
     <p>Net premium at mid ${signed(ev.net_premium_mid)} (${ev.net_premium_mid >= 0 ? "credit" : "debit"}); at bid/ask ${signed(ev.net_premium_natural)}.</p>
     <ul class="why">${Object.entries(r.why).map(([k, v]) => `<li><strong>${esc(k)}</strong>: ${esc(v)}</li>`).join("")}</ul></section>
   <div class="grid g2" style="margin-top:14px">
@@ -157,14 +157,17 @@ function renderReport() {
       <dt>Entry (perp mark)</dt><dd>${fmt(r.futures_price)}</dd><dt>Basis vs stock</dt><dd>${fmt(r.basis)}</dd>
       <dt>Options delta (hedged)</dt><dd>${fmt(h.options_delta, 1)}</dd><dt>PDF-rule qty before rounding</dt><dd>${fmt(h.pdf_qty_raw, 1)}</dd>
       <dt>Delta-neutral qty</dt><dd>${fmt(h.delta_neutral_qty, 1)}</dd><dt>Net delta after hedge</dt><dd>${fmt(h.net_delta, 1)}</dd>
-      ${r.funding ? `<dt>Funding to expiry (est.)</dt><dd>${signed(r.funding.est_pnl_to_expiry)}</dd>` : ""}</dl>
+      ${r.funding ? `<dt>Funding to expiry (est.)</dt><dd>${signed(r.funding.est_pnl_to_expiry)}</dd>` : ""}
+      ${r.hedge_metrics ? `<dt>Hedge percentage</dt><dd>${pct(r.hedge_metrics.hedge_pct, 0)} of option delta</dd><dt>Futures notional</dt><dd>${money(r.hedge_metrics.notional)}</dd>
+      <dt>Futures fees (round trip)</dt><dd>${money(r.hedge_metrics.execution_cost, 2)}</dd>` : ""}</dl>
+      ${r.hedge_metrics ? `<p class="mut">${esc(r.hedge_metrics.tracking_note)}</p>` : ""}
       <p><a href="#hedge">Show the full hedge calculation</a></p></section>
-    <section class="panel"><h3>D. Portfolio Greeks</h3><dl class="kv">
+    <section class="panel"><h3>D. Portfolio risk: Greeks</h3><dl class="kv">
       <dt>Net delta (shares)</dt><dd>${fmt(ev.greeks.net.delta, 1)}</dd><dt>Net gamma</dt><dd>${fmt(ev.greeks.net.gamma, 3)}</dd>
       <dt>Net theta ($/day)</dt><dd>${signed(ev.greeks.net.theta, 2)}</dd><dt>Net vega ($/vol pt)</dt><dd>${signed(ev.greeks.net.vega, 2)}</dd></dl></section>
   </div>
-  <section class="panel" style="margin-top:14px"><h3>E. Financial analysis</h3><div class="grid g2"><dl class="kv">
-    <dt>Capital setting</dt><dd>${money(r.params.capital)}</dd><dt>Options margin</dt><dd>${money(ev.margin.options)}</dd>
+  <section class="panel" style="margin-top:14px"><h3>D. Portfolio risk: capital and P&amp;L</h3><div class="grid g2"><dl class="kv">
+    <dt>Capital setting</dt><dd>${money(r.params.capital)}</dd><dt>Capital utilisation</dt><dd>${pct(r.capital_utilisation, 0)}</dd><dt>Options margin</dt><dd>${money(ev.margin.options)}</dd>
     <dt>Futures margin (${fmt(ev.margin.futures_leverage, 0)}×)</dt><dd>${money(ev.margin.futures)}</dd><dt>Total required</dt><dd>${money(ev.margin.total)}</dd>
     <dt>Max profit</dt><dd>${m.max_profit == null ? "Unbounded" : signed(m.max_profit)}</dd><dt>Max loss</dt><dd>${m.max_loss == null ? '<span class="neg">Unbounded</span>' : signed(m.max_loss)}</dd>
     <dt>Break-evens at expiry</dt><dd>${ev.breakevens_expiry.map(x => fmt(x)).join(", ") || "—"}</dd>
@@ -173,7 +176,11 @@ function renderReport() {
     <dt>Up target expiry (net)</dt><dd>${signed(t.est_up_net_expiry)}</dd><dt>Down target expiry (net)</dt><dd>${signed(t.est_down_net_expiry)}</dd>
     <dt>Fees to open</dt><dd>${money(ev.fees.option_commissions_open + ev.fees.futures_fees_open, 2)}</dd><dt>Half-spread slippage</dt><dd>${money(ev.fees.half_spread_slippage_open, 2)}</dd>
     <dt>Round-trip costs (est.)</dt><dd>${money(ev.fees.total_roundtrip_est, 2)}</dd></dl></div></section>
-  <section class="panel" style="margin-top:14px"><h3>F. Recommendation</h3>
+  <section class="panel" style="margin-top:14px"><h3>E. P&amp;L scenarios (options + futures)</h3>${table([
+    { h: "Scenario", left: 1, k: "label" }, { h: "Price", f: x => fmt(x.S) }, { h: "Options today", f: x => signed(x.options_today) }, { h: "Futures", f: x => signed(x.futures) },
+    { h: "Combined today", f: x => signed(x.total_today) }, { h: "Options at expiry", f: x => signed(x.options_expiry) }, { h: "Combined at expiry", f: x => signed(x.total_expiry) }], ev.scenarios)}</section>
+  ${ordersBlock(r)}
+  <section class="panel" style="margin-top:14px"><h3>H. Reasoning</h3>
     <p><strong>${esc(r.recommendation.suggested)}</strong> scores best on the transparent comparison (<a href="#compare">see configurations A–D</a>).</p>
     <div class="grid g2"><div><h3>Main risks</h3><ul class="why">${r.recommendation.risks.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
     <div><h3>Invalidates the strategy</h3><ul class="why">${r.recommendation.invalidation.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
@@ -187,7 +194,7 @@ function renderReport() {
 function marketBlock(r) {
   const a = r.market; if (!a) return "";
   const em = a.expected_move;
-  return `<section class="panel" style="margin-top:14px"><h3>A. Market analysis ${feedTag(r.data.chain_realtime, r.data.chain_delay_minutes)}</h3>
+  return `<section class="panel" style="margin-top:14px"><h3>A. Market view: price, volatility and levels ${feedTag(r.data.chain_realtime, r.data.chain_delay_minutes)}</h3>
   <div class="grid g3"><dl class="kv"><dt>Underlying (chain)</dt><dd>${fmt(r.data.chain_spot)}</dd><dt>Last quote</dt><dd>${fmt(r.data.spot.price)} <span class="mut">${esc(r.data.spot.provider)}</span></dd>
     <dt>Direction / trend</dt><dd>${esc(a.trend.label)}</dd><dt>5-day return</dt><dd>${pct(a.trend.ret_5d)}</dd><dt>Days to expiry</dt><dd>${fmt(r.dte_days, 1)}</dd></dl>
   <dl class="kv"><dt>ATM implied vol</dt><dd>${pct(a.atm_iv)}</dd><dt>HV20 / HV60</dt><dd>${pct(a.hv20)} / ${pct(a.hv60)}</dd><dt>ATR(14)</dt><dd>${fmt(a.atr14)} (${pct(a.atr_pct)})</dd>
@@ -204,8 +211,10 @@ function legsTable(legs) {
     { h: "Position", left: 1, f: l => l.qty > 0 ? '<span class="pos">Buy</span>' : '<span class="neg">Sell</span>' },
     { h: "Contracts", f: l => fmt(Math.abs(l.contracts), 0) }, { h: "Shares", f: l => qtyS(l.qty) },
     { h: "Bid", f: l => fmt(l.bid) }, { h: "Ask", f: l => fmt(l.ask) }, { h: "Entry (mid)", f: l => fmt(l.entry) },
-    { h: "IV", f: l => pct(l.iv) }, { h: "Premium", f: l => signed(-l.qty * l.entry) }, { h: "Contract", left: 1, f: l => `<span class="mut">${esc(l.contract || "")}</span>` },
-  ], legs);
+    { h: "IV", f: l => pct(l.iv) }, { h: "Premium", f: l => signed(-l.qty * l.entry) },
+    { h: "Δ", f: l => fmt(l.delta, 3) }, { h: "Γ", f: l => fmt(l.gamma, 4) }, { h: "Θ/day", f: l => fmt(l.theta, 3) }, { h: "Vega", f: l => fmt(l.vega, 3) },
+    { h: "OI", f: l => fmt(l.oi, 0) }, { h: "Contract", left: 1, f: l => `<span class="mut">${esc(l.contract || "")}</span>` },
+  ], legs) + (legs[0] && legs[0].greeks_source ? `<p class="mut">Greeks per share: ${esc(legs[0].greeks_source)}.</p>` : "");
 }
 
 function checksList(cs) {
@@ -289,5 +298,46 @@ OSIT.pages.expiry = {
       </div>
       <section class="panel" style="margin-top:14px"><h3>Expiry payoff</h3><div id="exChart"></div></section>`;
     drawPayoff(document.getElementById("exChart"), ev, t, r.data.chain_spot);
+  },
+};
+
+const SRC = { "PDF": '<span class="tag conf">PDF rule</span>', "PDF-OBS": '<span class="tag inf">Observed in PDF</span>', "INTERP": '<span class="tag inf">Interpretation</span>', "RISK": '<span class="tag">Risk rule (added)</span>' };
+
+function decisionBlock(r) {
+  const d = r.decision; if (!d) return "";
+  const take = d.decision === "TAKE TRADE";
+  return `<section class="panel decision ${take ? "take" : "skip"}"><div class="row" style="justify-content:space-between">
+    <div><h3>A. Market view and decision</h3><p class="verdict">${take ? "Take trade" : "No trade"}</p><p>${esc(d.summary)}</p></div>
+    <div class="mut">${esc(r.symbol)} ${esc(r.expiry)}, underlying ${fmt(r.data && r.data.chain_spot)}, ${r.market ? esc(r.market.trend.label.toLowerCase()) + ", ATM IV " + pct(r.market.atm_iv) + ", HV20 " + pct(r.market.hv20) : ""}</div></div>
+    ${table([{ h: "Check", left: 1, k: "name" }, { h: "Result", left: 1, f: g => g.pass ? '<span class="pos">Pass</span>' : g.hard ? '<span class="neg">Fail</span>' : '<span class="mut">Caution</span>' },
+      { h: "Detail", left: 1, f: g => esc(g.detail) }, { h: "Source", left: 1, f: g => SRC[g.source] || esc(g.source) }], d.gates)}</section>`;
+}
+
+function ordersBlock(r) {
+  const d = r.decision; if (!d || !d.orders) return "";
+  const g = d.management;
+  return `<section class="panel" style="margin-top:14px"><h3>F. Execution instructions ${d.decision === "TAKE TRADE" ? "" : '<span class="tag bad">Not recommended now</span>'}</h3>
+    <ol class="steps">${d.orders.map(o => `<li>${esc(o.text)}${o.legs ? `<div class="mut" style="margin-top:4px">${o.legs.map(l => `${l.side} ${l.contracts} × ${l.strike}${l.kind} limit ${fmt(l.limit)} (bid ${fmt(l.bid)} / ask ${fmt(l.ask)})`).join("; ")}</div>` : ""}</li>`).join("")}</ol>
+    <p class="mut">Analysis only: nothing is sent to a broker or exchange. Enter these orders yourself.</p></section>
+  ${g ? `<section class="panel" style="margin-top:14px"><h3>G. Trade management</h3><dl class="kv">
+    <dt>Take profit ${SRC[g.take_profit.source]}</dt><dd>${signed(g.take_profit.value)}</dd>
+    <dt>Stop loss ${SRC[g.stop_loss.source]}</dt><dd>${signed(g.stop_loss.value)}</dd>
+    <dt>Invalidation ${SRC[g.invalidation.source]}</dt><dd>${fmt(g.invalidation.levels.credit_wing)} / ${fmt(g.invalidation.levels.debit_short_strike)}</dd>
+    <dt>Review by ${SRC[g.time.source]}</dt><dd>${fmt(g.time.review_after_days, 1)} days</dd></dl>
+    <ul class="why" style="margin-top:8px">${["take_profit", "stop_loss", "invalidation", "time", "hedge", "no_averaging"].map(k => `<li>${esc(g[k].rule)} ${SRC[g[k].source]}</li>`).join("")}</ul></section>` : ""}`;
+}
+
+/* ---------- PDF knowledge base ---------- */
+OSIT.pages.rules = {
+  title: "PDF strategy knowledge base", group: "Analyse",
+  async render(v) {
+    v.innerHTML = `<h1>PDF strategy knowledge base</h1><p class="sub">The rulebook rebuilt from all 78 pages, kept in four separate tiers so you can see what came from your sheet and what was added.</p><div id="kb"><span class="spin"></span></div>`;
+    try {
+      const j = await api("/api/pdf/rulebook"); const rb = j.rulebook;
+      const sec = (title, tag, rows, ev) => `<section class="panel" style="margin-top:14px"><h3>${title} ${tag}</h3>${table([{ h: "Rule", left: 1, f: x => `<strong>${esc(x[0])}</strong>` }, { h: "Content", left: 1, f: x => `<span style="white-space:normal">${esc(x[1])}</span>` }].concat(ev ? [{ h: "Evidence", left: 1, f: x => `<span class="mut">${esc(x[2])}</span>` }] : []), rows)}</section>`;
+      document.getElementById("kb").innerHTML = sec("1. Rules extracted from the PDF", SRC.PDF, rb.extracted, 1) + sec("2. Behaviour observed across the PDF's trades", SRC["PDF-OBS"], rb.observed, 1)
+        + sec("3. My quantitative interpretation", SRC.INTERP, rb.interpretation) + sec("4. Risk-management improvements I added", SRC.RISK, rb.improvements)
+        + `<section class="panel" style="margin-top:14px"><h3>Not in the PDF</h3><p>The sheet has no written rule for choosing bull vs bear form, for when to exit, for stop-losses or for adjustments, and it doesn't use support/resistance or ATR. Where the engine needs those, it uses tiers 2–4 above and labels them.</p></section>`;
+    } catch (e) { document.getElementById("kb").innerHTML = errorBox(e); }
   },
 };

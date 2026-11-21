@@ -65,7 +65,7 @@ OSIT.saveToMonitor = async r => {
     await api("/api/monitor", { method: "POST", body: { symbol: r.symbol, expiry: r.expiry, label: `${r.direction === "BULL" ? "Bull" : "Bear"} form ${r.generated_at.slice(0, 16)}`,
       legs: r.legs.map(l => ({ kind: l.kind, strike: l.strike, qty: l.qty, entry: l.entry })),
       futures: { qty: r.hedge.qty, entry: r.futures_price, symbol: r.hedge_instrument && r.hedge_instrument.symbol }, params: r.params,
-      snapshot: { targets: r.evaluation.targets, spot: r.data.chain_spot } } });
+      snapshot: { targets: r.evaluation.targets, spot: r.data.chain_spot, management: r.decision && r.decision.management } } });
     toast("Added to the live monitor."); location.hash = "#monitor";
   } catch (e) { toast(e.message); }
 };
@@ -85,7 +85,10 @@ OSIT.pages.monitor = {
         const box = document.querySelector(`#m${s.id} .body`); if (!box) return;
         try {
           const m = await api(`/api/monitor/${s.id}/mark`);
-          box.innerHTML = `<div class="grid g4"><div class="metric"><span class="v">${signed(m.total_mid)}</span><span class="k">total P&amp;L at mid</span></div>
+          const mg = m.management || {};
+          box.innerHTML = `<div class="action ${esc((mg.action || "").toLowerCase())}"><strong>${esc(mg.action || "—")}</strong> ${esc((mg.reasons || []).join(" "))}${mg.adjust ? ` <strong>${esc(mg.adjust.text)}</strong>` : ""}
+            <span class="mut">Take profit ${money(mg.take_profit)}, stop ${money(mg.stop_loss)}, ${fmt(mg.days_left, 1)} days left.</span></div>
+            <div class="grid g4"><div class="metric"><span class="v">${signed(m.total_mid)}</span><span class="k">total P&amp;L at mid</span></div>
             <div class="metric"><span class="v">${signed(m.total_exec)}</span><span class="k">if closed now (bid/ask)</span></div>
             <div class="metric"><span class="v">${fmt(m.spot)}</span><span class="k">underlying; futures mark ${fmt(m.futures_mark)}</span></div>
             <div class="metric"><span class="v">Δ ${fmt(m.greeks.delta, 1)}</span><span class="k">net delta; θ ${money(m.greeks.theta, 2)}/day</span></div></div>

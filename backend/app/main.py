@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, insert, delete, update
 from .config import settings
-from . import db, market, service, pdf_replay, backtest
+from . import db, market, service, pdf_replay, backtest, decision as D
 from .providers import universe, perps
 from .providers.base import ProviderError, now_iso
 from .engine import analytics
@@ -189,6 +189,11 @@ async def pdf_validation():
     return pdf_replay.replay_all()
 
 
+@app.get("/api/pdf/rulebook", dependencies=[Depends(auth)])
+async def pdf_rulebook():
+    return {"rulebook": D.RULEBOOK, "observed": D.PDF_OBS, "limits": D.DEFAULT_LIMITS, "rules": PDF}
+
+
 @app.get("/api/pdf/summary", dependencies=[Depends(auth)])
 async def pdf_summary():
     return {**pdf_replay.summary(), "rules": PDF}
@@ -257,10 +262,20 @@ async def monitor_mark(sid: int):
     fq, fe = float(fut.get("qty") or 0), float(fut.get("entry") or S)
     p = Params(**{k: v for k, v in (s["params"] or {}).items() if k in Params.__dataclass_fields__})
     ev = evaluate(legs, Hedge(qty=fq, entry=fe), S, T, p, basis=mark - S)
+    from .engine.hedge import pdf_balance_qty
+    sc = [l for l in legs if l.kind == "C" and l.qty < 0]
+    spl = [l for l in legs if l.kind == "P" and l.qty < 0]
+    pdf_now = None
+    if sc and spl and T > 0:
+        pdf_now = pdf_balance_qty(legs, S, sc[0].strike, spl[0].strike, T, p)["pdf_qty"]
+    evs = (await market.events(sym, exp))["events"]
     opt_mid = sum(r["mtm_mid"] or 0 for r in rows)
     opt_exec = sum(r["mtm_exec"] or 0 for r in rows)
     fut_pnl = fq * (mark - fe)
-    return service._clean({"id": sid, "symbol": sym, "expiry": exp, "spot": S, "futures_mark": mark, "legs": rows,
+    base_mark = {"total_exec": opt_exec + fut_pnl, "spot": S, "futures_qty": fq}
+    mg = D.manage(s["snapshot"], base_mark, pdf_now, T * 365, evs)
+    return service._clean({"id": sid, "symbol": sym, "expiry": exp, "spot": S, "futures_mark": mark, "legs": rows, "management": mg,
+                           "pdf_hedge_now": pdf_now, "futures_qty": fq,
                            "options_mtm_mid": opt_mid, "options_mtm_exec": opt_exec, "futures_mtm": fut_pnl,
                            "total_mid": opt_mid + fut_pnl, "total_exec": opt_exec + fut_pnl,
                            "greeks": ev["greeks"]["net"], "targets": ev["targets"], "provider": ch["provider"],

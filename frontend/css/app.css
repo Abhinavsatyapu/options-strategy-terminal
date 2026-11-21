@@ -108,3 +108,9 @@ details summary{cursor:pointer;color:var(--muted)}
   #view{padding:16px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.decision{border-left:4px solid var(--muted)}
+.decision.take{border-left-color:var(--up)} .decision.skip{border-left-color:var(--down)}
+.verdict{font:600 26px/1.1 var(--fc);margin:2px 0 6px}
+.decision.take .verdict{color:var(--up)} .decision.skip .verdict{color:var(--down)}
+.action{padding:10px 12px;border-radius:var(--r-s);background:var(--panel-2);margin-bottom:12px;border-left:4px solid var(--muted)}
+.action.hold{border-color:var(--up)} .action.adjust,.action.reduce{border-color:var(--signal)} .action.exit{border-color:var(--down)}

@@ -1,5 +1,5 @@
 /* Router, command bar, ticker search and strategy generation. */
-const ORDER = ["overview", "scanner", "strategy", "builder", "hedge", "chain", "greeks", "expiry", "simulator", "compare", "history", "monitor", "journal", "settings"];
+const ORDER = ["overview", "rules", "scanner", "strategy", "builder", "hedge", "chain", "greeks", "expiry", "simulator", "compare", "history", "monitor", "journal", "settings"];
 const GROUP_ORDER = ["Analyse", "Build", "Track", "System"];
 // spec numbering kept in the order shown in the rail
 OSIT.pages.builder.group = OSIT.pages.hedge.group = OSIT.pages.simulator.group = OSIT.pages.compare.group = "Build";

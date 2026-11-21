@@ -76,6 +76,14 @@ async def binance(ticker: str) -> list[dict]:
         lot = fnum((f.get("LOT_SIZE") or {}).get("stepSize")) or 1
         r = await client().get(BN + "/fapi/v1/premiumIndex", params={"symbol": s["symbol"]})
         pi = r.json() if r.status_code == 200 else {}
+        if isinstance(pi, list):
+            pi = pi[0] if pi else {}
+        if not fnum(pi.get("markPrice")):
+            t = await client().get(BN + "/fapi/v1/ticker/price", params={"symbol": s["symbol"]})
+            if t.status_code == 200:
+                pi = dict(pi, markPrice=(t.json() or {}).get("price"), mark_source="last trade (premiumIndex had no mark)")
+            else:
+                pi = dict(pi, error=f"premiumIndex HTTP {r.status_code}, ticker HTTP {t.status_code}")
         out.append({"venue": "Binance USDⓈ-M", "symbol": s["symbol"], "type": "perpetual",
                     "underlying_type": s.get("underlyingType"), "underlying_subtype": s.get("underlyingSubType"),
                     "mark": fnum(pi.get("markPrice")), "index": fnum(pi.get("indexPrice")),
@@ -83,7 +91,8 @@ async def binance(ticker: str) -> list[dict]:
                     "next_funding_ms": pi.get("nextFundingTime"), "lot_step": lot, "unit_shares": 1.0,
                     "min_qty": fnum((f.get("LOT_SIZE") or {}).get("minQty")),
                     "min_notional": fnum((f.get("MIN_NOTIONAL") or {}).get("notional")),
-                    "max_leverage": None, "contract_multiplier": 1, "fetched_at": now_iso()})
+                    "max_leverage": None, "contract_multiplier": 1, "fetched_at": now_iso(),
+                    "mark_source": pi.get("mark_source"), "error": pi.get("error")})
     return out
 
 
@@ -98,7 +107,7 @@ async def discover(ticker: str, spot: float | None) -> dict:
     for i in found:
         px = i.get("mark") or i.get("oracle")
         if not px:
-            i["reject_reason"] = "no mark price"
+            i["reject_reason"] = "no mark price" + (f" ({i['error']})" if i.get("error") else "")
             rejected.append(i)
         elif spot and abs(px / spot - 1) > MAX_DEVIATION:
             i["reject_reason"] = f"price {px:.2f} is {abs(px / spot - 1):.0%} from stock {spot:.2f} — likely a different asset"

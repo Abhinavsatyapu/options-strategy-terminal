@@ -30,7 +30,7 @@ async def _chain(symbol: str) -> dict:
         url = f"https://cdn.cboe.com/api/global/delayed_quotes/options/{_sym(symbol)}.json"
         r = await client().get(url)
         if r.status_code == 404 or r.status_code == 403:
-            raise ProviderError(f"Cboe has no options for {symbol} (HTTP {r.status_code})")
+            raise ProviderError(f"Cboe refused the request or has no chain for {symbol} (HTTP {r.status_code}); Cboe often refuses cloud servers")
         if r.status_code != 200:
             raise ProviderError(f"Cboe HTTP {r.status_code}")
         j = r.json()

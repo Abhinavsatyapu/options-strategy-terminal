@@ -12,6 +12,7 @@ from .engine.portfolio import Leg, Hedge, Params, evaluate, legs_to_dict
 from .engine.hedge import hedge_report, round_toward_zero, lot_step
 from .engine.risk import strategy_checks
 from .engine.pdf_rules import PDF, default_mm_reserve, nice_basket_distance
+from . import decision as D
 
 ET = ZoneInfo("America/New_York")
 
@@ -110,6 +111,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             "market": ana, "hedge_venues": m["hedges"], "T_years": T, "dte_days": T * 365}
     if not cands:
         base["error"] = err or "No candidate satisfied the PDF design (both targets profitable at expiry) with usable quotes."
+        base["decision"] = D.decide(base)
         return _clean(base)
     best = cands[0]
     n = int(opts.get("debit_contracts") or S_.size_candidate(best, S, p))
@@ -195,6 +197,26 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
                             **{k: c["metrics"][k] for k in ("score", "worst", "eUE", "eDE", "net_premium", "F_unit", "edge_after_costs")}}
                            for c in cands[:10]],
     })
+    # per-leg quote context and Greeks (Black-Scholes on the leg's provider IV; provider delta kept alongside)
+    qbyc = {q.get("contract"): q for q in quotes}
+    for i, l in enumerate(report["legs"]):
+        q = qbyc.get(l.get("contract")) or {}
+        g = ev["greeks"]["legs"][i]
+        l.update(oi=q.get("oi"), volume=q.get("volume"), stale=q.get("stale"), issues=q.get("issues"),
+                 delta=g["per_share"]["delta"], gamma=g["per_share"]["gamma"], theta=g["per_share"]["theta"], vega=g["per_share"]["vega"],
+                 provider_delta=q.get("delta"), greeks_source="Black-Scholes estimate (leg IV from " + str(q.get("iv_source") or ch["provider"]) + ")",
+                 premium_total=-l["qty"] * l["entry"])
+    od = hr["options_delta"]
+    report["hedge_metrics"] = {
+        "hedge_pct": abs(hr["qty"]) / abs(od) if abs(od) > 1e-9 else None,
+        "notional": abs(hr["qty"]) * fut_px, "basis": fut_px - S, "basis_pct": (fut_px - S) / S,
+        "basis_pnl_if_converges": -hr["qty"] * (fut_px - S),
+        "funding_to_expiry": funding["est_pnl_to_expiry"] if funding else None,
+        "execution_cost": abs(hr["qty"]) * fut_px * p.perp_fee_rate * 2,
+        "tracking_note": "Perp tracks the stock via its oracle/index; it trades 24/7 while options trade 9:30–16:00 ET, so the hedge is imperfect (basis and correlation risk).",
+    }
+    report["capital_utilisation"] = ev["margin"]["total"] / p.capital if p.capital else None
+    report["decision"] = D.decide(report)
     return _clean(report)
 
 

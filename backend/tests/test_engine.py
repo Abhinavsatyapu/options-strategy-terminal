@@ -63,3 +63,13 @@ def test_generator_obeys_pdf_rules(S,iv,dte,step):
     # hedge report arithmetic
     assert hr["net_delta"]==pytest.approx(hr["options_delta"]+h.qty)
     assert ev["max"]["unbounded_loss_upside"] == (debit_kind=="C" or sum(l.qty for l in legs if l.kind=="C")+h.qty<0)
+
+def test_manage_actions():
+    from app import decision as D
+    snap={"management":{"take_profit":{"value":300},"stop_loss":{"value":-400},"invalidation":{"levels":{"debit_short_strike":126,"credit_wing":102}},"hedge":{"drift_frac":0.2},"direction":"BULL"}}
+    assert D.manage(snap,{"total_exec":350,"spot":118,"futures_qty":-185},-185,4,[])["action"]=="EXIT"
+    assert D.manage(snap,{"total_exec":-500,"spot":118,"futures_qty":-185},-185,4,[])["action"]=="EXIT"
+    assert D.manage(snap,{"total_exec":0,"spot":127,"futures_qty":-185},-185,4,[])["action"]=="EXIT"
+    a=D.manage(snap,{"total_exec":0,"spot":118,"futures_qty":-185},-250,4,[])
+    assert a["action"]=="ADJUST" and a["adjust"]["futures_change"]==-65
+    assert D.manage(snap,{"total_exec":0,"spot":118,"futures_qty":-185},-190,4,[])["action"]=="HOLD"
