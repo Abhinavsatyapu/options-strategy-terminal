@@ -32,6 +32,21 @@ async def _get(path, params=None):
     return r.json()
 
 
+from zoneinfo import ZoneInfo
+ET = ZoneInfo("America/New_York")
+
+
+def _snapshot_time(v):
+    """asOf may be a bare date (end-of-day snapshot): treat it as that session's 16:00 ET close."""
+    if not v:
+        return None
+    s = str(v)
+    if len(s) == 10:
+        y, m, d = map(int, s.split("-"))
+        return datetime(y, m, d, 16, 0, tzinfo=ET).isoformat()
+    return _ts(s)
+
+
 def _ts(v):
     if v in (None, ""):
         return None
@@ -62,14 +77,14 @@ def _contract(o: dict, kind: str, exp: str, as_of):
         p = parse_occ(str(sym))
         if p:
             k = p[4]
-    iv = fnum(_g(o, "iv", "implied_volatility", "impliedVolatility", "impliedVol"))
+    iv = fnum(_g(o, "implied_vol", "iv", "implied_volatility", "impliedVolatility", "impliedVol"))
     if iv is not None and iv > 5:  # percent -> decimal
         iv = iv / 100
     return mk_quote(kind, k, exp, fnum(_g(o, "bid", "bid_price", "bidPrice")), fnum(_g(o, "ask", "ask_price", "askPrice")),
                     fnum(_g(o, "last", "last_price", "lastPrice", "last_trade_price")), iv,
                     fnum(_g(o, "delta")), fnum(_g(o, "gamma")), fnum(_g(o, "theta")), fnum(_g(o, "vega")),
                     fnum(_g(o, "open_interest", "openInterest", "oi")), fnum(_g(o, "volume", "vol")), sym, 100,
-                    _ts(_g(o, "last_trade_time", "lastTradeDate", "updated", "timestamp")) or as_of)
+                    as_of) | {"last_trade_time": _g(o, "last_trade_time", "lastTradeDate"), "theo": fnum(_g(o, "theo"))}
 
 
 def _blocks(j: dict) -> list[dict]:
@@ -84,7 +99,7 @@ def _blocks(j: dict) -> list[dict]:
 
 
 def parse(j: dict) -> list[dict]:
-    as_of = _ts(j.get("asOf"))
+    as_of = _snapshot_time(j.get("asOf"))
     out = []
     for b in _blocks(j):
         exp = str(b.get("expiration_date") or b.get("expiration") or b.get("date") or "")[:10]
@@ -104,7 +119,7 @@ async def options_all(symbol: str) -> dict:
         quotes = parse(j)
         if not quotes:
             raise ProviderError(f"Eulerpool returned no contracts for {symbol} (asOf {j.get('asOf')}, {j.get('totalExpirations')} expirations)")
-        return {"provider": NAME, "realtime": False, "delay_minutes": None, "fetched_at": now_iso(), "as_of": _ts(j.get("asOf")),
+        return {"provider": NAME + (" — end-of-day snapshot" if len(str(j.get("asOf") or "")) == 10 else ""), "realtime": False, "delay_minutes": None, "fetched_at": now_iso(), "as_of": _snapshot_time(j.get("asOf")), "snapshot": "end-of-day" if len(str(j.get("asOf") or "")) == 10 else "intraday",
                 "quotes": quotes, "spot": fnum(j.get("underlyingPrice") or j.get("underlying_price") or j.get("price")),
                 "sample_keys": dict(SAMPLE_KEYS)}
     return await CACHE.get(("ep_all", symbol), max(settings.delayed_ttl, 60), fetch)
