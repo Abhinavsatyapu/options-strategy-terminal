@@ -106,22 +106,24 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     direction = (opts.get("direction") or "auto").upper()
     direction = "auto" if direction == "AUTO" else direction
     sig = opts.get("sigma_range") or PDF["target_sigma_range"]["value"]
-    if prof and prof.get("rows", 0) >= 3 and prof.get("up_range"):
-        bands = {"up": (min(prof["up_range"][0], prof["up_pct"] - 0.01), max(prof["up_range"][1], prof["up_pct"] + 0.01)),
-                 "down": (min(prof["down_range"][0], prof["down_pct"] - 0.01), max(prof["down_range"][1], prof["down_pct"] + 0.01)),
-                 "up_mid": prof["up_pct"], "down_mid": prof["down_pct"],
-                 "source": f"PDF {m['symbol']} trades ({prof['rows']} rows)"}
-    else:
-        b = PDF["target_distance_band"]["value"]
-        bands = {"up": tuple(b["up"]), "down": tuple(b["down"]), "source": "PDF all trades (10th–90th percentile)"}
-    # candidate window: the ticker's range joined with the PDF-wide band, widened 1%; the sheet profile then picks
-    gb = PDF["target_distance_band"]["value"]
-    win = {"up": (max(0.01, min(bands["up"][0], gb["up"][0]) - 0.01), max(bands["up"][1], gb["up"][1]) + 0.01),
-           "down": (max(0.01, min(bands["down"][0], gb["down"][0]) - 0.01), max(bands["down"][1], gb["down"][1]) + 0.01),
-           "up_mid": bands.get("up_mid", sum(bands["up"]) / 2), "down_mid": bands.get("down_mid", sum(bands["down"]) / 2)}
     from . import pdf_profile
     ref = pdf_profile.reference(m["symbol"])
-    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction if direction != "auto" else "auto", sigma_range=sig, bands=win, ref=ref)
+    # Target distances in σ of the move to expiry (sheet: up 0.82σ, down 0.73σ median), window 0.5σ–1.25σ
+    atm_iv = ana["atm_iv"] or 0.5
+    em_frac = atm_iv * math.sqrt(T)
+    rm = ref["metrics"]
+    win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
+           "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
+    bands = {"up_sigma": rm["up_sigma"]["median"], "down_sigma": rm["down_sigma"]["median"], "source": ref["scope"],
+             "up_target_pct": win["up_mid"], "down_target_pct": win["down_mid"]}
+    # Follow the sheet's direction for a ticker it traded consistently (>=75% one form, >=3 rows)
+    forced_by_sheet = None
+    if direction == "auto" and (ref.get("ticker_rows") or 0) >= 3 and ref.get("ticker_bull_share") is not None:
+        if ref["ticker_bull_share"] >= 0.75:
+            direction, forced_by_sheet = "BULL", f"bull form: the PDF traded {m['symbol']} that way in {ref['ticker_bull_share']:.0%} of rows"
+        elif ref["ticker_bull_share"] <= 0.25:
+            direction, forced_by_sheet = "BEAR", f"bear form: the PDF traded {m['symbol']} that way in {1 - ref['ticker_bull_share']:.0%} of rows"
+    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction, sigma_range=sig, bands=win, ref=ref)
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):
         inst = next((i for i in m["hedges"]["instruments"] if i["symbol"] == opts["hedge_symbol"]), inst)
@@ -254,6 +256,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
                              "rows": [{"key": k, "label": ref["metrics"][k]["label"], "pdf_median": ref["metrics"][k]["median"],
                                        "pdf_p25": ref["metrics"][k]["p25"], "pdf_p75": ref["metrics"][k]["p75"], **per[k]} for k in per],
                              "note": "PDF Greeks use IVs backed out from the sheet's entry premiums; this trade uses live IVs. Distance 0 = a typical PDF trade."}
+    if forced_by_sheet:
+        report["why"]["direction"] = "Direction set by the sheet's history: " + forced_by_sheet + "."
     report["why"]["sheet_match"] = (f"Chosen as the closest of {len(cands)} candidates to the sheet's reference profile ({ref['scope']}): "
                                     f"{report['sheet_match']['inside_iqr']} of {len(per)} metrics (distances, target P&L, today balance, theta, vega, gamma, "
                                     f"net delta, financing, size) fall inside the PDF's middle 50%.")

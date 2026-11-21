@@ -53,10 +53,11 @@ RULEBOOK = {
         ("Basket distance", "≈ 1.2% of price, rounded to a round number.", "median 1.24%"),
     ],
     "interpretation": [
-        ("Target distance", "Short strikes placed inside the distances the PDF used: per ticker (e.g. HOOD +6.3–9.6% / −5.0–5.5%) or the PDF-wide 4.4–9.1% / 4.2–9.0%, preferring the ticker's median."),
+        ("Target distance", "Short strikes at the sheet's distance in volatility terms: up ≈ 0.82σ, down ≈ 0.73σ of the move to expiry (per ticker where the PDF has ≥3 rows), so the rule carries to any ticker and IV level."),
+        ("Leg choice", "Among valid candidates, pick the one closest to the sheet's reference profile: target distances, target P&L, today balance, theta, vega, gamma, net delta, financing, size."),
+        ("Bull vs bear", "Follow the sheet's form for a ticker it traded ≥75% one way (HOOD: 8/8 bull); otherwise build both and keep the better sheet match."),
         ("Debit long strike", "Listed strike nearest spot (sheet median +0.3% OTM)."),
         ("Credit wing", "Wing width 0.33–1.0× the debit width, picked so the credit pays 68–98% of the debit."),
-        ("Bull vs bear", "Not stated in the sheet (22 bull / 10 bear). Both are built; the higher-scoring one is chosen, trend shown as context."),
         ("Today P&L", "Black-Scholes with each leg's live IV (sheet values came from a broker analyser)."),
         ("Limit prices", "Work each vertical at the net mid; accept up to 25% of the way to the natural price."),
     ],

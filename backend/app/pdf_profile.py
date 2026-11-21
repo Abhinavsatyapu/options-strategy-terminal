@@ -8,9 +8,10 @@ from .engine import bs
 from .engine.portfolio import Leg, Hedge, Params, options_pnl
 
 RECS = json.loads((Path(__file__).parent / "data" / "pdf_records.json").read_text())
-METRICS = ["up_pct", "down_pct", "up_exp_net_inv", "down_exp_net_inv", "today_gap_inv", "exp_balance",
+METRICS = ["up_sigma", "down_sigma", "up_exp_net_inv", "down_exp_net_inv", "today_gap_inv", "exp_balance",
            "financing", "wing_ratio", "theta_inv", "vega_inv", "gamma_dollar_inv", "net_delta_notional", "fut_notional_inv"]
 LABELS = {"up_pct": "Up distance (% of price)", "down_pct": "Down distance (% of price)",
+          "up_sigma": "Up distance (in σ of the move to expiry)", "down_sigma": "Down distance (in σ of the move to expiry)",
           "up_exp_net_inv": "Up-target expiry net (% of capital)", "down_exp_net_inv": "Down-target expiry net (% of capital)",
           "today_gap_inv": "Today: |up net − down net| (% of capital)", "exp_balance": "Expiry balance (smaller / larger target)",
           "financing": "Credit pays for debit", "wing_ratio": "Credit width / debit width",
@@ -53,7 +54,9 @@ def metrics_for(legs, futq, S, T, inv, p: Params | None = None) -> dict:
     credit = -sum(l.qty * l.entry for l in legs if l.kind != dk)
     dw = abs(next(l.strike for l in legs if l.kind == dk and l.qty > 0) - next(l.strike for l in legs if l.kind == dk and l.qty < 0))
     cw = abs(next(l.strike for l in legs if l.kind != dk and l.qty > 0) - next(l.strike for l in legs if l.kind != dk and l.qty < 0))
-    return {"up_pct": up / S, "down_pct": dn / S, "up_exp_net_inv": eUE / inv, "down_exp_net_inv": eDE / inv,
+    atm = min(legs, key=lambda l: abs(l.strike - S))
+    sig = (atm.iv or 0) * S * (T ** 0.5)
+    return {"up_pct": up / S, "down_pct": dn / S, "up_sigma": up / sig if sig else 0, "down_sigma": dn / sig if sig else 0, "up_exp_net_inv": eUE / inv, "down_exp_net_inv": eDE / inv,
             "today_gap_inv": abs(eUT - eDT) / inv, "exp_balance": min(eUE, eDE) / max(eUE, eDE) if max(eUE, eDE) > 0 else 0,
             "financing": credit / debit if debit > 0 else 0, "wing_ratio": cw / dw if dw else 0,
             "theta_inv": g["theta"] / inv, "vega_inv": g["vega"] / inv, "gamma_dollar_inv": 0.5 * g["gamma"] * (0.01 * S) ** 2 / inv,
@@ -64,13 +67,16 @@ def reference(ticker: str | None = None) -> dict:
     rows = [(r, record_metrics(r)) for r in RECS]
     rows = [(r, m) for r, m in rows if m]
     sel = [m for r, m in rows if ticker and r["tkr"] == ticker.upper()]
+    bull = [r for r, m in rows if ticker and r["tkr"] == ticker.upper() and
+            next(l for l in r["legs"] if l["type"] == "C" and l["qty"] > 0)["strike"] < next(l for l in r["legs"] if l["type"] == "C" and l["qty"] < 0)["strike"]]
     use = sel if len(sel) >= 3 else [m for _, m in rows]
     out = {}
-    for k in METRICS:
+    for k in METRICS + ["up_pct", "down_pct"]:
         v = sorted(m[k] for m in use)
         q = st.quantiles(v, n=4) if len(v) >= 4 else [v[0], st.median(v), v[-1]]
         out[k] = {"median": st.median(v), "p25": q[0], "p75": q[2], "n": len(v), "label": LABELS[k]}
-    return {"scope": f"{ticker.upper()} ({len(sel)} rows)" if len(sel) >= 3 else f"all PDF trades ({len(use)} rows)", "metrics": out}
+    return {"scope": f"{ticker.upper()} ({len(sel)} rows)" if len(sel) >= 3 else f"all PDF trades ({len(use)} rows)", "metrics": out,
+            "ticker_rows": len(sel), "ticker_bull_share": (len(bull) / len(sel)) if sel else None}
 
 
 def distance(m: dict, ref: dict, keys=METRICS) -> tuple[float, dict]:

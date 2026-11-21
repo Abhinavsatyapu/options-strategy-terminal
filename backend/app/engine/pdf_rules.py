@@ -18,6 +18,8 @@ PDF = {
     "credit_width_ratio_range": {"value": [0.33, 1.0], "status": "INFERRED", "evidence": "credit/debit width median 0.60"},
     "target_sigma_range": {"value": [0.6, 1.4], "status": "INFERRED (fallback only)",
                            "evidence": "used only when no listed strike falls inside the PDF distance band"},
+    "target_distance_sigma": {"value": {"up": 0.82, "down": 0.73}, "status": "CONFIRMED (distribution)",
+                              "evidence": "distance / (ATM IV × S × √T), ATM IV backed out from the sheet's own premiums: up median 0.82σ, down 0.73σ (10th–90th pct 0.6–1.1), 74 rows"},
     "target_distance_band": {"value": {"up": [0.044, 0.091], "down": [0.042, 0.090]}, "status": "CONFIRMED (distribution)",
                              "evidence": "10th-90th percentile of up/down distance as % of price over 78 rows; per-ticker min-max used when the ticker has >=3 rows"},
     "investment_to_fut_notional": {"value": 0.88, "status": "INFERRED", "evidence": "median 0.88 (0.72-1.20)"},
