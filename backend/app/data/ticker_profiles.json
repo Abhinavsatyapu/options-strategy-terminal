@@ -1,0 +1,122 @@
+{
+ "CRWV": {
+  "rows": 3,
+  "bull_rows": 1,
+  "bear_rows": 2,
+  "up_pct": 0.056179775280898875,
+  "down_pct": 0.07127429805615551,
+  "basket_distance": 1,
+  "total_baskets": 6,
+  "mm_reserve": -30,
+  "dte": 4,
+  "investment": 18989
+ },
+ "CRCL": {
+  "rows": 15,
+  "bull_rows": 11,
+  "bear_rows": 4,
+  "up_pct": 0.0680984808800419,
+  "down_pct": 0.07514450867052024,
+  "basket_distance": 1,
+  "total_baskets": 5,
+  "mm_reserve": -80,
+  "dte": 4,
+  "investment": 15650
+ },
+ "NBIS": {
+  "rows": 19,
+  "bull_rows": 11,
+  "bear_rows": 8,
+  "up_pct": 0.08843449376644666,
+  "down_pct": 0.06846473029045644,
+  "basket_distance": 4,
+  "total_baskets": 12,
+  "mm_reserve": -60,
+  "dte": 8,
+  "investment": 18510
+ },
+ "PLTR": {
+  "rows": 8,
+  "bull_rows": 2,
+  "bear_rows": 6,
+  "up_pct": 0.05690636316606311,
+  "down_pct": 0.06413179797058488,
+  "basket_distance": 2.0,
+  "total_baskets": 3.0,
+  "mm_reserve": -50.0,
+  "dte": 7.0,
+  "investment": 19300.0
+ },
+ "BE": {
+  "rows": 14,
+  "bull_rows": 8,
+  "bear_rows": 6,
+  "up_pct": 0.07139636254321359,
+  "down_pct": 0.07891176912670976,
+  "basket_distance": 3.0,
+  "total_baskets": 6.0,
+  "mm_reserve": -80.0,
+  "dte": 4.0,
+  "investment": 20330.0
+ },
+ "INTC": {
+  "rows": 2,
+  "bull_rows": 2,
+  "bear_rows": 0,
+  "up_pct": 0.059322033898305086,
+  "down_pct": 0.0423728813559322,
+  "basket_distance": 2.0,
+  "total_baskets": 8.0,
+  "mm_reserve": -50.0,
+  "dte": 2.0,
+  "investment": 18900.0
+ },
+ "HOOD": {
+  "rows": 8,
+  "bull_rows": 8,
+  "bear_rows": 0,
+  "up_pct": 0.06699015352170318,
+  "down_pct": 0.053028494024079026,
+  "basket_distance": 2.0,
+  "total_baskets": 6.0,
+  "mm_reserve": -50.0,
+  "dte": 7.5,
+  "investment": 18600.0
+ },
+ "SPCX": {
+  "rows": 3,
+  "bull_rows": 3,
+  "bear_rows": 0,
+  "up_pct": 0.06457862447529868,
+  "down_pct": 0.05812076202776881,
+  "basket_distance": 2,
+  "total_baskets": 8,
+  "mm_reserve": -150,
+  "dte": 8,
+  "investment": 14480
+ },
+ "MSTR": {
+  "rows": 5,
+  "bull_rows": 2,
+  "bear_rows": 3,
+  "up_pct": 0.03654748126941585,
+  "down_pct": 0.03959310470853384,
+  "basket_distance": 3,
+  "total_baskets": 2,
+  "mm_reserve": -50,
+  "dte": 2,
+  "investment": 17565.0
+ },
+ "AMD": {
+  "rows": 1,
+  "bull_rows": 1,
+  "bear_rows": 0,
+  "up_pct": 0.059230009871668314,
+  "down_pct": 0.04738400789733465,
+  "basket_distance": 2,
+  "total_baskets": 6,
+  "mm_reserve": -150,
+  "dte": 8,
+  "investment": 20830
+ }
+}

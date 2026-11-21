@@ -192,7 +192,7 @@ async def pdf_validation():
 
 @app.get("/api/pdf/rulebook", dependencies=[Depends(auth)])
 async def pdf_rulebook():
-    return {"rulebook": D.RULEBOOK, "observed": D.PDF_OBS, "limits": D.DEFAULT_LIMITS, "rules": PDF}
+    return {"rulebook": D.RULEBOOK, "observed": D.PDF_OBS, "limits": D.DEFAULT_LIMITS, "rules": PDF, "ticker_profiles": D.PROFILES}
 
 
 @app.get("/api/pdf/summary", dependencies=[Depends(auth)])
@@ -222,6 +222,15 @@ async def monitor_save(body: dict = Body(...)):
                                                    futures=body.get("futures"), params=body.get("params"),
                                                    snapshot=body.get("snapshot")))
         return {"id": r.inserted_primary_key[0]}
+
+
+@app.put("/api/monitor/{sid}", dependencies=[Depends(auth)])
+async def monitor_update(sid: int, body: dict = Body(...)):
+    """Record actual fills: leg entry prices / quantities and futures qty / entry."""
+    vals = {k: body[k] for k in ("legs", "futures", "label", "status") if k in body}
+    with db.engine.begin() as c:
+        c.execute(update(db.strategies).where(db.strategies.c.id == sid).values(**vals))
+    return {"ok": True}
 
 
 @app.delete("/api/monitor/{sid}", dependencies=[Depends(auth)])

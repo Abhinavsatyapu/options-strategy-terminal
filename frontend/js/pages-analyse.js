@@ -109,7 +109,7 @@ OSIT.pages.strategy = {
     const o = S().opts;
     v.innerHTML = `<h1>Strategy generator</h1><p class="sub">The full report for the selected ticker and expiry. Inputs below change sizing and constraints; strike and hedge rules come from the PDF.</p>
       <div class="panel"><div class="form">
-        <div class="field"><label for="o_cap">Capital ($)</label><input id="o_cap" type="number" min="1000" step="500" value="${o.capital ?? 15000}"></div>
+        <div class="field"><label for="o_cap">Capital ($)</label><input id="o_cap" type="number" min="1000" step="500" placeholder="auto (PDF ticker average)" value="${o.capital ?? ""}"></div>
         <div class="field"><label for="o_dir">Direction</label><select id="o_dir">${["auto", "bull", "bear"].map(d => `<option ${o.direction === d ? "selected" : ""} value="${d}">${{ auto: "Best of both", bull: "Bull form", bear: "Bear form" }[d]}</option>`).join("")}</select></div>
         <div class="field"><label for="o_n">Debit contracts</label><input id="o_n" type="number" min="1" placeholder="auto" value="${o.debit_contracts ?? ""}"></div>
         <div class="field"><label for="o_mm">MM loss reserve ($)</label><input id="o_mm" type="number" step="10" placeholder="auto by price" value="${o.mm_reserve ?? ""}"></div>
@@ -120,7 +120,7 @@ OSIT.pages.strategy = {
       </div></div><div id="rep" style="margin-top:14px"></div>`;
     const read = () => {
       const g = id => document.getElementById(id).value;
-      Object.assign(o, { capital: +g("o_cap"), direction: g("o_dir"), debit_contracts: g("o_n") ? +g("o_n") : null,
+      Object.assign(o, { capital: g("o_cap") ? +g("o_cap") : null, direction: g("o_dir"), debit_contracts: g("o_n") ? +g("o_n") : null,
         mm_reserve: g("o_mm") === "" ? null : +g("o_mm"), futures_leverage: +g("o_lev"), commission: +g("o_com"),
         perp_fee_rate: +g("o_fee"), auto: document.getElementById("o_auto").checked });
       saveOpts();
@@ -338,6 +338,11 @@ OSIT.pages.rules = {
       const sec = (title, tag, rows, ev) => `<section class="panel" style="margin-top:14px"><h3>${title} ${tag}</h3>${table([{ h: "Rule", left: 1, f: x => `<strong>${esc(x[0])}</strong>` }, { h: "Content", left: 1, f: x => `<span style="white-space:normal">${esc(x[1])}</span>` }].concat(ev ? [{ h: "Evidence", left: 1, f: x => `<span class="mut">${esc(x[2])}</span>` }] : []), rows)}</section>`;
       document.getElementById("kb").innerHTML = sec("1. Rules extracted from the PDF", SRC.PDF, rb.extracted, 1) + sec("2. Behaviour observed across the PDF's trades", SRC["PDF-OBS"], rb.observed, 1)
         + sec("3. My quantitative interpretation", SRC.INTERP, rb.interpretation) + sec("4. Risk-management improvements I added", SRC.RISK, rb.improvements)
+        + `<section class="panel" style="margin-top:14px"><h3>How each ticker was traded in the PDF ${SRC["PDF-OBS"]}</h3>${table([
+            { h: "Ticker", left: 1, f: x => `<strong>${esc(x[0])}</strong>` }, { h: "Rows", f: x => x[1].rows }, { h: "Bull / bear", f: x => `${x[1].bull_rows} / ${x[1].bear_rows}` },
+            { h: "Up distance", f: x => pct(x[1].up_pct) }, { h: "Down distance", f: x => pct(x[1].down_pct) }, { h: "Days to expiry", f: x => fmt(x[1].dte, 0) },
+            { h: "Basket distance", f: x => fmt(x[1].basket_distance, 1) }, { h: "MM reserve", f: x => money(x[1].mm_reserve) }, { h: "Investment", f: x => money(x[1].investment) }],
+            Object.entries(j.ticker_profiles).sort())}<p class="mut">For these tickers the engine uses the ticker's own MM reserve, basket distance and typical investment, and flags it when today's bull/bear choice differs from how the PDF traded the name.</p></section>`
         + `<section class="panel" style="margin-top:14px"><h3>Not in the PDF</h3><p>The sheet has no written rule for choosing bull vs bear form, for when to exit, for stop-losses or for adjustments, and it doesn't use support/resistance or ATR. Where the engine needs those, it uses tiers 2–4 above and labels them.</p></section>`;
     } catch (e) { document.getElementById("kb").innerHTML = errorBox(e); }
   },

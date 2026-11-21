@@ -15,6 +15,9 @@ from .engine.pdf_rules import PDF, default_mm_reserve, nice_basket_distance
 from . import decision as D
 
 ET = ZoneInfo("America/New_York")
+import json as _json
+from pathlib import Path as _Path
+PROFILES = _json.loads((_Path(__file__).parent / "data" / "ticker_profiles.json").read_text())
 
 
 def years_to_expiry(expiry: str, now: datetime | None = None) -> float:
@@ -51,11 +54,16 @@ async def gather_market(symbol: str, expiry: str):
     return {"symbol": symbol, "spot": sp, "chain_spot": chain_spot, "T": T, "chain": ch, "bars": bars, "events": events, "hedges": hedges}
 
 
-def _params(opts: dict, S: float) -> Params:
-    return Params(r=settings.risk_free, capital=float(opts.get("capital") or 15000),
+def _params(opts: dict, S: float, symbol: str | None = None) -> Params:
+    prof = PROFILES.get((symbol or "").upper()) or {}
+    cap = opts.get("capital") or prof.get("investment") or 15000
+    mm = opts.get("mm_reserve")
+    if mm in (None, ""):
+        mm = prof.get("mm_reserve")
+    return Params(r=settings.risk_free, capital=float(cap),
                   commission_per_contract=float(opts.get("commission", 0.65)),
                   perp_fee_rate=float(opts.get("perp_fee_rate", 0.00045)),
-                  mm_reserve=float(opts["mm_reserve"]) if opts.get("mm_reserve") not in (None, "") else default_mm_reserve(S),
+                  mm_reserve=float(mm) if mm not in (None, "") else default_mm_reserve(S),
                   futures_leverage=float(opts.get("futures_leverage", 5)))
 
 
@@ -93,7 +101,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     ch = m["chain"]
     quotes = ch["quotes"]
     ana = analytics.market_analysis(m["bars"]["bars"], quotes, S, T)
-    p = _params(opts, S)
+    p = _params(opts, S, m["symbol"])
+    prof = PROFILES.get(m["symbol"])
     direction = (opts.get("direction") or "auto").upper()
     direction = "auto" if direction == "AUTO" else direction
     sig = opts.get("sigma_range") or PDF["target_sigma_range"]["value"]
@@ -132,7 +141,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
                    "est_pnl_to_expiry": -h.qty * fut_px * inst["funding_rate"] * periods,
                    "note": "Positive funding: longs pay shorts. Assumes the current rate persists."}
     # basket / market-making parameters (PDF columns)
-    mm = {"basket_distance": float(opts.get("basket_distance") or nice_basket_distance(S)),
+    mm = {"basket_distance": float(opts.get("basket_distance") or (prof or {}).get("basket_distance") or nice_basket_distance(S)),
           "total_baskets": int(opts.get("total_baskets") or 6), "total_mm_loss_reserve": p.mm_reserve,
           "note": "Grid P&L is realised separately in the PDF and is not forecast; the reserve is subtracted from every net estimate."}
     # ---- comparison A-D ------------------------------------------------------------
@@ -216,6 +225,17 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "tracking_note": "Perp tracks the stock via its oracle/index; it trades 24/7 while options trade 9:30–16:00 ET, so the hedge is imperfect (basis and correlation risk).",
     }
     report["capital_utilisation"] = ev["margin"]["total"] / p.capital if p.capital else None
+    report["ticker_profile"] = prof
+    if prof:
+        t = ev["targets"]
+        report["why"]["pdf_ticker_history"] = (
+            f"The PDF traded {m['symbol']} {prof['rows']} times ({prof['bull_rows']} bull / {prof['bear_rows']} bear form) with median up/down distances "
+            f"{prof['up_pct']:.1%} / {prof['down_pct']:.1%}, basket distance {prof['basket_distance']:g}, MM reserve {prof['mm_reserve']:g}, investment ≈ ${prof['investment'] or 0:,.0f}. "
+            f"This setup: {best['direction'].lower()} form, distances {t['up_distance'] / S:.1%} / {t['down_distance'] / S:.1%} (set by today's IV). "
+            + ("Direction matches the PDF's history for this ticker." if (best['direction'] == 'BULL') == (prof['bull_rows'] >= prof['bear_rows'])
+               else "Direction differs from the PDF's usual form for this ticker — review before trading."))
+    else:
+        report["why"]["pdf_ticker_history"] = f"{m['symbol']} does not appear in the PDF; global PDF rules are used (MM reserve and basket distance from price)."
     report["decision"] = D.decide(report)
     return _clean(report)
 
@@ -230,7 +250,7 @@ async def evaluate_custom(symbol: str, expiry: str, body: dict) -> dict:
         T = max(T - float(body["days_forward"]) / 365, 0)
     ch = await market.chain(symbol, expiry, S, years_to_expiry(expiry))
     qmap = {(q["kind"], q["strike"]): q for q in ch["quotes"]}
-    p = _params(body, S)
+    p = _params(body, S, symbol)
     legs = []
     for l in body["legs"]:
         q = qmap.get((l["kind"], float(l["strike"])))

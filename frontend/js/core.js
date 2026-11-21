@@ -5,7 +5,7 @@ const OSIT = window.OSIT = {
     expiry: localStorage.getItem("osit.expiry") || "",
     expirations: [], expMeta: null, report: null, chain: null, analysis: null,
     refreshSec: Number(localStorage.getItem("osit.refresh") || 15),
-    opts: JSON.parse(localStorage.getItem("osit.opts") || '{"capital":15000,"direction":"auto"}'),
+    opts: JSON.parse(localStorage.getItem("osit.opts") || '{"capital":null,"direction":"auto"}'),
   },
   timers: [],
 };

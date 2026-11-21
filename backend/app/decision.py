@@ -28,6 +28,10 @@ DEFAULT_LIMITS = {
     "limit_concession": 0.25,       # INTERP: accept up to 25% of the way from mid to natural
 }
 
+import json as _json
+from pathlib import Path as _Path
+PROFILES = _json.loads((_Path(__file__).parent / "data" / "ticker_profiles.json").read_text())
+
 RULEBOOK = {
     "extracted": [
         ("Structure", "Debit vertical near the money + credit vertical on the opposite side; four legs, one expiry.", "78/78 rows"),
@@ -124,6 +128,11 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     tp = PDF_OBS["booked_to_min_target"]["median"] * min_t
     gates.append(_gate("Expected take-profit covers costs", tp >= limits["min_edge_to_cost"] * rt_cost,
                        f"take-profit ${tp:,.0f} (23% of smaller target) vs 1.5 × costs ${limits['min_edge_to_cost'] * rt_cost:,.0f}", "RISK"))
+    prof = r.get("ticker_profile")
+    if prof:
+        usual_bull = prof["bull_rows"] >= prof["bear_rows"]
+        gates.append(_gate("Direction consistent with the PDF's history for this ticker", (r["direction"] == "BULL") == usual_bull,
+                           f"PDF: {prof['bull_rows']} bull / {prof['bear_rows']} bear; now {r['direction'].lower()}", "PDF-OBS", hard=False))
     dte = r["dte_days"]
     gates.append(_gate("Days to expiry inside the PDF's range (2–9)", 2 <= dte <= 9.99, f"{dte:.1f} days", "PDF-OBS", hard=False))
     hard_fail = [g for g in gates if not g["pass"] and g["hard"]]

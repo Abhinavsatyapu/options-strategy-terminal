@@ -80,6 +80,23 @@ OSIT.pages.monitor = {
     if (!list.length) { el.innerHTML = `<div class="empty"><strong>Nothing is being monitored yet.</strong><p>Generate a strategy and choose Add to live monitor.</p></div>`; return; }
     el.innerHTML = list.map(s => `<section class="panel" style="margin-bottom:14px" id="m${s.id}"><div class="row" style="justify-content:space-between"><h3>${esc(s.symbol)} ${esc(s.expiry)}: ${esc(s.label)}</h3><button data-del="${s.id}" class="ghost">Stop monitoring</button></div><div class="body"><span class="spin"></span></div></section>`).join("");
     el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { await api(`/api/monitor/${b.dataset.del}`, { method: "DELETE" }); OSIT.pages.monitor.render(v); });
+    // record actual fills
+    list.forEach(s => {
+      const sec = document.getElementById("m" + s.id);
+      const f = s.futures || {};
+      sec.insertAdjacentHTML("beforeend", `<details style="margin-top:10px"><summary>Record your actual fills</summary><form class="form" data-fill="${s.id}" style="margin-top:8px">
+        ${s.legs.map((l, i) => `<div class="field"><label>${esc(legName({ ...l, contracts: l.qty / 100 }))}: fill price</label><input name="e${i}" type="number" step="0.01" value="${(+l.entry).toFixed(2)}"></div>
+          <div class="field"><label>Contracts filled</label><input name="q${i}" type="number" min="0" step="1" value="${Math.abs(l.qty) / 100}"></div>`).join("")}
+        <div class="field"><label>Futures qty filled (signed)</label><input name="fq" type="number" step="0.001" value="${f.qty ?? 0}"></div>
+        <div class="field"><label>Futures fill price</label><input name="fe" type="number" step="0.001" value="${f.entry ?? ""}"></div>
+        <button class="primary" type="submit">Save fills</button></form></details>`);
+      sec.querySelector("form[data-fill]").onsubmit = async e => {
+        e.preventDefault(); const fd = new FormData(e.target);
+        const legs = s.legs.map((l, i) => ({ ...l, entry: +fd.get("e" + i), qty: Math.sign(l.qty) * (+fd.get("q" + i)) * 100 }));
+        try { await api(`/api/monitor/${s.id}`, { method: "PUT", body: { legs, futures: { ...f, qty: +fd.get("fq"), entry: +fd.get("fe") } } }); toast("Fills saved; P&L and the HOLD/ADJUST/EXIT call now use them."); OSIT.pages.monitor.render(v); }
+        catch (err) { toast(err.message); }
+      };
+    });
     const mark = async () => {
       for (const s of list) {
         const box = document.querySelector(`#m${s.id} .body`); if (!box) return;
