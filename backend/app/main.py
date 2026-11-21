@@ -37,7 +37,7 @@ async def _selftest(symbols=("HOOD", "AAPL")):
             ex = await market.expirations(sym)
             row.update(provider=ex["provider"], realtime=ex["realtime"], expirations=len(ex["expirations"]),
                        first=ex["expirations"][:3], fallback_errors=ex.get("fallback_errors"))
-            exp = next((e for e in ex["expirations"] if (_d.fromisoformat(e) - _d.today()).days >= 2), ex["expirations"][0])
+            exp = ex["default"]
             sp = await market.spot(sym)
             T = service.years_to_expiry(exp)
             oc = await market.options_all(sym)
@@ -208,12 +208,7 @@ async def scanner(body: dict = Body(...)):
             row = {"symbol": sym}
             try:
                 ex = await market.expirations(sym)
-                exp = ex["expirations"][0] if ex["expirations"] else None
-                # nearest expiry with >= 2 days
-                for e in ex["expirations"]:
-                    if (date.fromisoformat(e) - date.today()).days >= 2:
-                        exp = e
-                        break
+                exp = ex["default"]  # Friday weekly, 2–9 DTE, as in the PDF
                 row.update(expiry=exp, provider=ex["provider"], realtime=ex["realtime"])
                 m = await service.gather_market(sym, exp)
                 a = analytics.market_analysis(m["bars"]["bars"], m["chain"]["quotes"], m["chain_spot"], m["T"])

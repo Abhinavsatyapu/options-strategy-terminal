@@ -142,6 +142,9 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
                            f"PDF: {prof['bull_rows']} bull / {prof['bear_rows']} bear; now {r['direction'].lower()}", "PDF-OBS", hard=False))
     dte = r["dte_days"]
     gates.append(_gate("Days to expiry inside the PDF's range (2–9)", 2 <= dte <= 9.99, f"{dte:.1f} days", "PDF-OBS", hard=False))
+    from datetime import date as _date
+    wd = _date.fromisoformat(r["expiry"]).weekday()
+    gates.append(_gate("Friday weekly expiry (as in every PDF trade)", wd == 4, _date.fromisoformat(r["expiry"]).strftime("%A"), "PDF-OBS", hard=False))
     hard_fail = [g for g in gates if not g["pass"] and g["hard"]]
     only_timing = hard_fail and all(g["name"] == "Leg quotes are current" for g in hard_fail)
     decision = "TAKE TRADE" if not hard_fail else "NO TRADE"

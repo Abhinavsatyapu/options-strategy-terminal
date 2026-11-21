@@ -1,6 +1,6 @@
 """Provider orchestration: tries providers in order, records which one served each dataset and why others failed."""
 from __future__ import annotations
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from .config import settings
 from .providers import alphavantage as av, cboe, tradier, yahoo, perps, eulerpool
 from .providers.base import ProviderError, NotEntitled, now_iso
@@ -61,12 +61,29 @@ def _short(msg: str) -> str:
     return m[:80]
 
 
+def weekly_default(exps: list[str], today: date | None = None) -> str | None:
+    """PDF expiries are all Friday weeklies with 2–9 days to expiry. Pick the nearest such Friday
+    (Thursday when Friday is a holiday); otherwise the nearest Friday at least 2 days out."""
+    today = today or date.today()
+    def dte(e):
+        return (date.fromisoformat(e) - today).days
+    fri = [e for e in exps if date.fromisoformat(e).weekday() == 4 or
+           (date.fromisoformat(e).weekday() == 3 and (date.fromisoformat(e) + timedelta(days=1)).isoformat() not in exps)]
+    inwin = [e for e in fri if 2 <= dte(e) <= 9]
+    if inwin:
+        return min(inwin, key=dte)
+    later = [e for e in fri if dte(e) >= 2]
+    return min(later, key=dte) if later else (exps[0] if exps else None)
+
+
 async def expirations(symbol: str) -> dict:
     c = await options_all(symbol)
     exps = c.get("expirations") or sorted({q["expiry"] for q in c["quotes"] if q.get("expiry")})
     today = date.today().isoformat()
     exps = [e for e in exps if e >= today]
-    return {"symbol": symbol.upper(), "expirations": exps, "provider": c["provider"], "realtime": c["realtime"],
+    wk = {e: date.fromisoformat(e).weekday() == 4 for e in exps}
+    return {"symbol": symbol.upper(), "expirations": exps, "weekly": wk, "default": weekly_default(exps),
+            "default_rule": "Friday weekly with 2–9 days to expiry (all PDF trades)", "provider": c["provider"], "realtime": c["realtime"],
             "delay_minutes": c.get("delay_minutes"), "fetched_at": c["fetched_at"], "fallback_errors": c.get("fallback_errors")}
 
 

@@ -70,8 +70,12 @@ OSIT.selectTicker = async (sym, preferExp) => {
     S().expirations = j.expirations; S().expMeta = j;
     if (!j.expirations.length) throw new Error(`${sym} has no listed option expiries.`);
     const today = new Date();
-    expSel.innerHTML = j.expirations.map(e => { const d = Math.round((new Date(e + "T16:00:00-05:00") - today) / 864e5); return `<option value="${e}">${e} (${d}d)</option>`; }).join("");
-    const want = preferExp && j.expirations.includes(preferExp) ? preferExp : j.expirations.includes(S().expiry) ? S().expiry : j.expirations[0];
+    expSel.innerHTML = j.expirations.map(e => { const d = Math.round((new Date(e + "T16:00:00-05:00") - today) / 864e5);
+      const wk = j.weekly && j.weekly[e]; return `<option value="${e}">${e} (${d}d)${wk ? " weekly" : ""}${e === j.default ? " — PDF default" : ""}</option>`; }).join("");
+    // default: Friday weekly with 2–9 days to expiry, like every PDF trade; keep a manual choice made this session
+    const want = preferExp && j.expirations.includes(preferExp) ? preferExp
+      : (OSIT.userExpiry && OSIT.userExpiry[sym] && j.expirations.includes(OSIT.userExpiry[sym])) ? OSIT.userExpiry[sym]
+      : (j.default || j.expirations[0]);
     expSel.value = want; S().expiry = want; localStorage.setItem("osit.expiry", want);
     expSel.disabled = false; genBtn.disabled = false;
     setStatus(j.realtime ? "live" : "delayed", `${esc(j.provider)}: ${j.realtime ? "live" : "delayed " + (j.delay_minutes || "?") + " min"}, ${j.expirations.length} expiries, ${time(j.fetched_at)}`);
@@ -84,7 +88,7 @@ OSIT.selectTicker = async (sym, preferExp) => {
   }
 };
 
-expSel.addEventListener("change", () => { S().expiry = expSel.value; localStorage.setItem("osit.expiry", S().expiry); S().report = null; S().sim = null; });
+expSel.addEventListener("change", () => { (OSIT.userExpiry = OSIT.userExpiry || {})[S().symbol] = expSel.value; S().expiry = expSel.value; localStorage.setItem("osit.expiry", S().expiry); S().report = null; S().sim = null; });
 
 OSIT.generate = async (quiet) => {
   if (!S().symbol || !S().expiry) return;
@@ -103,7 +107,7 @@ OSIT.generate = async (quiet) => {
 };
 OSIT.useExpiry = async e => {
   if (!S().expirations.includes(e)) return;
-  expSel.value = e; S().expiry = e; localStorage.setItem("osit.expiry", e);
+  expSel.value = e; S().expiry = e; localStorage.setItem("osit.expiry", e); (OSIT.userExpiry = OSIT.userExpiry || {})[S().symbol] = e;
   await OSIT.generate(); route();
 };
 genBtn.addEventListener("click", async () => {

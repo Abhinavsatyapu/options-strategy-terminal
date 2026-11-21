@@ -160,7 +160,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         try:
             exps = (await market.expirations(m["symbol"]))["expirations"]
             today = date.today()
-            near = sorted([e for e in exps if e != expiry and 2 <= (date.fromisoformat(e) - today).days <= 14],
+            near = sorted([e for e in exps if e != expiry and date.fromisoformat(e).weekday() == 4 and 2 <= (date.fromisoformat(e) - today).days <= 14],
                           key=lambda e: abs((date.fromisoformat(e) - today).days - 7))[:4]
             for e in near:
                 T2 = years_to_expiry(e)
