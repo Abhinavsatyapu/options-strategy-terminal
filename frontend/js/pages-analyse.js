@@ -166,6 +166,7 @@ function renderReport() {
   <section class="panel" style="margin-top:14px"><h3>B. Selected four-leg strategy</h3>${legsTable(r.legs)}
     <p>Net premium at mid ${signed(ev.net_premium_mid)} (${ev.net_premium_mid >= 0 ? "credit" : "debit"}); at bid/ask ${signed(ev.net_premium_natural)}.</p>
     <ul class="why">${Object.entries(r.why).map(([k, v]) => `<li><strong>${esc(k)}</strong>: ${esc(v)}</li>`).join("")}</ul></section>
+  ${sheetMatch(r)}
   <div class="grid g2" style="margin-top:14px">
     <section class="panel"><h3>C. Futures hedge</h3><dl class="kv">
       <dt>Instrument</dt><dd>${r.hedge_instrument ? esc(r.hedge_instrument.venue + " " + r.hedge_instrument.symbol) : '<span class="neg">none available</span>'}</dd>
@@ -376,4 +377,13 @@ async function pdfFutHistory(sym) {
       { h: "Entry", f: x => fmt(x.fute) }, { h: "Exit", f: x => fmt(x.futx) }, { h: "Investment", f: x => money(x.inv) },
       { h: "Legs", left: 1, f: x => x.legs.map(l => `${l.qty > 0 ? "+" : "−"}${Math.abs(l.qty)} ${l.strike}${l.type}`).join("  ") }], recs)}</section>`;
   } catch (e) { /* history is optional */ }
+}
+
+function sheetMatch(r) {
+  const m = r.sheet_match; if (!m) return "";
+  const f = (k, v) => /pct|inv|notional/.test(k) && !/fut_notional/.test(k) ? pct(v, 2) : fmt(v, 2);
+  return `<section class="panel" style="margin-top:14px"><h3>How this compares with your sheet <span class="tag conf">${m.inside_iqr} of ${m.of} inside the PDF's middle 50%</span></h3>
+    <p class="mut">Reference: ${esc(m.scope)}. ${esc(m.note)}</p>${table([
+      { h: "Metric", left: 1, k: "label" }, { h: "PDF median", f: x => f(x.key, x.pdf_median) }, { h: "PDF middle 50%", f: x => `${f(x.key, x.pdf_p25)} to ${f(x.key, x.pdf_p75)}` },
+      { h: "This trade", f: x => `<strong>${f(x.key, x.value)}</strong>` }, { h: "", f: x => x.in_iqr ? '<span class="pos">in range</span>' : '<span class="mut">outside</span>' }], m.rows)}</section>`;
 }

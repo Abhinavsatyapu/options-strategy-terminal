@@ -114,7 +114,14 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     else:
         b = PDF["target_distance_band"]["value"]
         bands = {"up": tuple(b["up"]), "down": tuple(b["down"]), "source": "PDF all trades (10th–90th percentile)"}
-    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction if direction != "auto" else "auto", sigma_range=sig, bands=bands)
+    # candidate window: the ticker's range joined with the PDF-wide band, widened 1%; the sheet profile then picks
+    gb = PDF["target_distance_band"]["value"]
+    win = {"up": (max(0.01, min(bands["up"][0], gb["up"][0]) - 0.01), max(bands["up"][1], gb["up"][1]) + 0.01),
+           "down": (max(0.01, min(bands["down"][0], gb["down"][0]) - 0.01), max(bands["down"][1], gb["down"][1]) + 0.01),
+           "up_mid": bands.get("up_mid", sum(bands["up"]) / 2), "down_mid": bands.get("down_mid", sum(bands["down"]) / 2)}
+    from . import pdf_profile
+    ref = pdf_profile.reference(m["symbol"])
+    cands, err = S_.enumerate_candidates(quotes, S, T, p, direction if direction != "auto" else "auto", sigma_range=sig, bands=win, ref=ref)
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):
         inst = next((i for i in m["hedges"]["instruments"] if i["symbol"] == opts["hedge_symbol"]), inst)
@@ -240,6 +247,16 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     report["capital_utilisation"] = ev["margin"]["total"] / p.capital if p.capital else None
     report["ticker_profile"] = prof
     report["distance_bands"] = {k: v for k, v in bands.items()}
+    # how the final, sized trade compares with the sheet
+    fm = pdf_profile.metrics_for(legs, hr["qty"], S, T, p.capital, p)
+    dist, per = pdf_profile.distance(fm, ref)
+    report["sheet_match"] = {"scope": ref["scope"], "distance": dist, "inside_iqr": sum(1 for v in per.values() if v["in_iqr"]), "of": len(per),
+                             "rows": [{"key": k, "label": ref["metrics"][k]["label"], "pdf_median": ref["metrics"][k]["median"],
+                                       "pdf_p25": ref["metrics"][k]["p25"], "pdf_p75": ref["metrics"][k]["p75"], **per[k]} for k in per],
+                             "note": "PDF Greeks use IVs backed out from the sheet's entry premiums; this trade uses live IVs. Distance 0 = a typical PDF trade."}
+    report["why"]["sheet_match"] = (f"Chosen as the closest of {len(cands)} candidates to the sheet's reference profile ({ref['scope']}): "
+                                    f"{report['sheet_match']['inside_iqr']} of {len(per)} metrics (distances, target P&L, today balance, theta, vega, gamma, "
+                                    f"net delta, financing, size) fall inside the PDF's middle 50%.")
     if prof:
         t = ev["targets"]
         report["why"]["pdf_ticker_history"] = (

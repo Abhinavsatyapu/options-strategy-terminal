@@ -69,7 +69,8 @@ def score_unit(legs, S, T, p: Params, notional_hint=None):
 
 
 def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, direction: str = "auto",
-                         sigma_range=None, ratio: float = 2.0, width_ratio=None, max_per_dir: int = 40, bands: dict | None = None):
+                         sigma_range=None, ratio: float = 2.0, width_ratio=None, max_per_dir: int = 40, bands: dict | None = None,
+                         ref: dict | None = None):
     """bands = {"up": (lo, hi), "down": (lo, hi), "up_mid": x, "down_mid": y} as fractions of price (PDF distances)."""
     bands = bands or {"up": tuple(PDF["target_distance_band"]["value"]["up"]), "down": tuple(PDF["target_distance_band"]["value"]["down"])}
     sigma_range = sigma_range or PDF["target_sigma_range"]["value"]
@@ -111,12 +112,14 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
                     for wk in wings:
                         legs = build_unit(d, dmap[lk], dmap[dk], cmap[ck], cmap[wk], 1, ratio)
                         sc = score_unit(legs, S, T, p)
-                        if sc:  # closeness to the PDF's typical distances
-                            dev = abs(abs(dk - S) - d_mid) / max(d_mid, 1e-9) + abs(abs(S - ck) - c_mid) / max(c_mid, 1e-9)
-                            wr = abs(ck - wk) / wd
-                            sc["pdf_distance_dev"] = dev
-                            sc["wing_ratio"] = wr
-                            sc["score"] -= 1.0 * dev + 1.0 * abs(wr - 0.6)  # PDF median credit/debit width 0.60
+                        if sc and ref is not None:  # closeness to the sheet's reference profile (P&L, Greeks, financing, size)
+                            from ..pdf_profile import metrics_for, distance
+                            inv_unit = abs(sc["F_unit"]) * S / ref["metrics"]["fut_notional_inv"]["median"]
+                            mt = metrics_for(legs, sc["F_unit"], S, T, inv_unit, p)
+                            dist, per = distance(mt, ref)
+                            sc["sheet_distance"] = dist
+                            sc["sheet_metrics"] = per
+                            sc["score"] = -dist + 0.02 * sc["score"]  # sheet match first, edge per notional as tie-break
                         if sc and sc["worst"] > 0:
                             out.append({"direction": d, "legs": legs, "metrics": sc})
     lo_f, hi_f = PDF["credit_finances_debit"]["value"]

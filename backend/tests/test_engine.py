@@ -79,12 +79,12 @@ def test_eulerpool_parser():
     j={"ticker":"AAPL","asOf":"2026-06-10T00:00:00.000Z","expirations":{"expiration_date":"2026-03-21T00:00:00.000Z","calls":[{"strike":180,"bid":5.2,"ask":5.35,"iv":0.234,"delta":0.542,"gamma":0.031,"theta":-0.082,"volume":12450}],"puts":[{"strike":175,"bid":2.1,"ask":2.2,"iv":0.25}]}}
     q=parse(j); assert len(q)==2 and q[0]["kind"]=="C" and q[0]["mid"]==pytest.approx(5.275) and q[1]["expiry"]=="2026-03-21"
 
-def test_pdf_hood_call_spreads_reproduced():
-    import json
-    prof=json.load(open('app/data/ticker_profiles.json'))["HOOD"]
-    bands={"up":(prof["up_pct"]-0.01,prof["up_pct"]+0.02),"down":(prof["down_pct"]-0.01,prof["down_pct"]+0.01),"up_mid":prof["up_pct"],"down_mid":prof["down_pct"]}
-    for S,want in ((114.10,(115,122)),(118.5,(119,126))):
-        T=8/365; qs=synth_chain(S,0.65,T,1.0,skew=0.05)
-        c,_=S_.enumerate_candidates(qs,S,T,Params(capital=18600),"BULL",bands=bands)
-        legs=c[0]["legs"]; lc=[l.strike for l in legs if l.kind=="C"]
-        assert tuple(sorted(lc))==want
+def test_sheet_profile_reproduces_pdf_hood_short_strikes():
+    from app import pdf_profile as P
+    ref=P.reference("HOOD")
+    for S,inv,want_put,call_range in ((121.34,22000,115,(130,134)),(114.10,18800,108,(121,125)),(118.5,21000,112,(125,129))):
+        T=8/365; qs=synth_chain(S,0.65,T,1.0,skew=0.15)
+        c,_=S_.enumerate_candidates(qs,S,T,Params(capital=inv),"BULL",bands={"up":(0.034,0.11),"down":(0.032,0.10)},ref=ref)
+        legs=c[0]["legs"]
+        sp=[l.strike for l in legs if l.kind=="P" and l.qty<0][0]; sc=[l.strike for l in legs if l.kind=="C" and l.qty<0][0]
+        assert sp==want_put and call_range[0]<=sc<=call_range[1]
