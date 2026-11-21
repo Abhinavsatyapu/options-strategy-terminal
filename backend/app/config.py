@@ -10,7 +10,8 @@ def _b(v, d=False):
 
 @dataclass
 class Settings:
-    alphavantage_key: str = os.getenv("ALPHAVANTAGE_API_KEY", "")
+    alphavantage_key: str = (os.getenv("ALPHAVANTAGE_API_KEY") or os.getenv("ALPHA_VANTAGE_API_KEY") or os.getenv("ALPHA_VANTAGE_KEY")
+                             or os.getenv("ALPHAVANTAGE_KEY") or os.getenv("AV_API_KEY") or "")
     tradier_token: str = os.getenv("TRADIER_TOKEN", "")
     tradier_sandbox: bool = _b(os.getenv("TRADIER_SANDBOX"), False)
     options_providers: list = field(default_factory=lambda: [x.strip() for x in os.getenv("OPTIONS_PROVIDERS", "alphavantage,tradier,cboe").split(",") if x.strip()])
