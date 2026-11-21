@@ -43,7 +43,9 @@ async def _selftest(symbols=("HOOD", "AAPL")):
             oc = await market.options_all(sym)
             ch = await market.chain(sym, exp, oc.get("spot") or sp["price"], T)
             q = ch["quotes"]
-            row.update(expiry=exp, spot_provider=sp["provider"], quotes=len(q), usable=sum(1 for x in q if x.get("usable")),
+            row.update(expiry=exp, spot_provider=sp["provider"], spot=sp.get("price"), chain_as_of=ch.get("as_of"), sample_keys=oc.get("sample_keys"),
+                       atm=[{k: x.get(k) for k in ("kind", "strike", "bid", "ask", "iv", "delta", "oi", "quote_time")} for x in sorted(q, key=lambda x: abs(x["strike"] - (oc.get("spot") or sp["price"])))[:2]],
+                       quotes=len(q), usable=sum(1 for x in q if x.get("usable")),
                        stale=sum(1 for x in q if x.get("stale")), with_iv=sum(1 for x in q if x.get("iv")),
                        sample_issue=next((x["issues"] for x in q if x.get("issues")), None))
             r = await service.generate(sym, exp, {})

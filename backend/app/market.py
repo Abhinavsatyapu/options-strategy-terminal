@@ -34,9 +34,7 @@ async def options_all(symbol: str) -> dict:
             elif name == "eulerpool":
                 if not eulerpool.enabled():
                     raise ProviderError("no API key")
-                exps = await eulerpool.expirations(symbol)
-                c = {"provider": eulerpool.NAME, "realtime": False, "expirations": exps, "lazy": "eulerpool",
-                     "delay_minutes": None, "fetched_at": now_iso(), "quotes": []}
+                c = await eulerpool.options_all(symbol)
             else:
                 continue
             _note("options", name, True, None, c.get("realtime"))
@@ -63,7 +61,7 @@ async def expirations(symbol: str) -> dict:
 async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
     c = await options_all(symbol)
     if c.get("lazy"):
-        cc = await (tradier.chain(symbol, expiry) if c["lazy"] == "tradier" else eulerpool.chain(symbol, expiry))
+        cc = await tradier.chain(symbol, expiry)
         quotes = [dict(q) for q in cc["quotes"]]
     else:
         quotes = [dict(q) for q in c["quotes"] if q.get("expiry") == expiry]
