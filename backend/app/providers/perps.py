@@ -30,7 +30,23 @@ async def hl_dex_ctx(dex):
             body["dex"] = dex
         meta, ctxs = await _hl(body)
         return list(zip(meta.get("universe", []), ctxs))
-    return await CACHE.get(("hl_ctx", dex), 8, fetch)
+    return await CACHE.get(("hl_ctx", dex), 3, fetch)
+
+
+async def hl_book(coin: str) -> dict:
+    """Live top of book from Hyperliquid (levels[0] = bids, levels[1] = asks)."""
+    async def fetch():
+        j = await _hl({"type": "l2Book", "coin": coin})
+        lv = (j or {}).get("levels") or [[], []]
+        bids, asks = (lv + [[], []])[:2]
+        bid = fnum(bids[0]["px"]) if bids else None
+        ask = fnum(asks[0]["px"]) if asks else None
+        if bid is None or ask is None:
+            raise ProviderError(f"empty Hyperliquid book for {coin}")
+        return {"bid": bid, "ask": ask, "mid": (bid + ask) / 2, "bid_size": fnum(bids[0]["sz"]), "ask_size": fnum(asks[0]["sz"]),
+                "book_time_ms": j.get("time"), "depth_bid_usd": sum(fnum(x["px"]) * fnum(x["sz"]) for x in bids[:10]),
+                "depth_ask_usd": sum(fnum(x["px"]) * fnum(x["sz"]) for x in asks[:10])}
+    return await CACHE.get(("hl_book", coin), 2, fetch)
 
 
 async def hyperliquid(ticker: str) -> list[dict]:
@@ -53,6 +69,13 @@ async def hyperliquid(ticker: str) -> list[dict]:
                         "open_interest": fnum(c.get("openInterest")), "day_volume_usd": fnum(c.get("dayNtlVlm")),
                         "max_leverage": u.get("maxLeverage"), "lot_step": 10 ** (-szd), "unit_shares": 1.0,
                         "contract_multiplier": 1, "fetched_at": now_iso()})
+    for i in out:  # live order-book price is the hedge price
+        try:
+            b = await hl_book(i["symbol"])
+            i.update(b, price=b["mid"], price_source="Hyperliquid live order book (mid of best bid/ask)")
+        except Exception as e:  # noqa: BLE001
+            i["price"] = i.get("mid") or i.get("mark")
+            i["price_source"] = "Hyperliquid " + ("mid" if i.get("mid") else "mark") + f" (order book unavailable: {e})"
     return out
 
 
@@ -92,7 +115,8 @@ async def binance(ticker: str) -> list[dict]:
                     "min_qty": fnum((f.get("LOT_SIZE") or {}).get("minQty")),
                     "min_notional": fnum((f.get("MIN_NOTIONAL") or {}).get("notional")),
                     "max_leverage": None, "contract_multiplier": 1, "fetched_at": now_iso(),
-                    "mark_source": pi.get("mark_source"), "error": pi.get("error")})
+                    "mark_source": pi.get("mark_source"), "error": pi.get("error"),
+                    "price": fnum(pi.get("markPrice")), "price_source": "Binance " + (pi.get("mark_source") or "mark price")})
     return out
 
 
@@ -105,7 +129,7 @@ async def discover(ticker: str, spot: float | None) -> dict:
             errors[name] = str(e)
     usable, rejected = [], []
     for i in found:
-        px = i.get("mark") or i.get("oracle")
+        px = i.get("price") or i.get("mark") or i.get("oracle")
         if not px:
             i["reject_reason"] = "no mark price" + (f" ({i['error']})" if i.get("error") else "")
             rejected.append(i)
@@ -117,6 +141,9 @@ async def discover(ticker: str, spot: float | None) -> dict:
             if i.get("funding_rate") is not None:
                 i["funding_apr"] = i["funding_rate"] * (24 / i["funding_interval_h"]) * 365
             usable.append(i)
-    usable.sort(key=lambda x: -(x.get("day_volume_usd") or x.get("open_interest") or 0))
+    # Hyperliquid is the preferred hedge venue; within a venue, the most traded market first
+    usable.sort(key=lambda x: (not x["venue"].startswith("Hyperliquid"), -(x.get("day_volume_usd") or x.get("open_interest") or 0)))
     return {"ticker": ticker.upper(), "instruments": usable, "rejected": rejected, "errors": errors,
-            "available": bool(usable), "checked": ["Hyperliquid (all perp dexes)", "Binance USDⓈ-M"]}
+            "available": bool(usable), "preferred_venue": "Hyperliquid",
+            "hyperliquid_listed": any(i["venue"].startswith("Hyperliquid") for i in usable),
+            "checked": ["Hyperliquid (all perp dexes)", "Binance USDⓈ-M"]}

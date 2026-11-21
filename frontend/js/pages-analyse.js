@@ -154,7 +154,8 @@ function renderReport() {
     <section class="panel"><h3>C. Futures hedge</h3><dl class="kv">
       <dt>Instrument</dt><dd>${r.hedge_instrument ? esc(r.hedge_instrument.venue + " " + r.hedge_instrument.symbol) : '<span class="neg">none available</span>'}</dd>
       <dt>Direction</dt><dd>${h.direction}</dd><dt>Quantity (share-equivalent)</dt><dd>${qtyS(h.qty)}</dd>
-      <dt>Entry (perp mark)</dt><dd>${fmt(r.futures_price)}</dd><dt>Basis vs stock</dt><dd>${fmt(r.basis)}</dd>
+      <dt>Entry (live price)</dt><dd>${fmt(r.futures_price, 3)}${r.hedge_instrument && r.hedge_instrument.bid ? ` <span class="mut">bid ${fmt(r.hedge_instrument.bid, 3)} / ask ${fmt(r.hedge_instrument.ask, 3)}</span>` : ""}</dd>
+      <dt>Price source</dt><dd>${esc((r.hedge_instrument && r.hedge_instrument.price_source) || "—")}</dd><dt>Basis vs stock</dt><dd>${fmt(r.basis)}</dd>
       <dt>Options delta (hedged)</dt><dd>${fmt(h.options_delta, 1)}</dd><dt>PDF-rule qty before rounding</dt><dd>${fmt(h.pdf_qty_raw, 1)}</dd>
       <dt>Delta-neutral qty</dt><dd>${fmt(h.delta_neutral_qty, 1)}</dd><dt>Net delta after hedge</dt><dd>${fmt(h.net_delta, 1)}</dd>
       ${r.funding ? `<dt>Funding to expiry (est.)</dt><dd>${signed(r.funding.est_pnl_to_expiry)}</dd>` : ""}

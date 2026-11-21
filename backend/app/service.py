@@ -101,7 +101,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):
         inst = next((i for i in m["hedges"]["instruments"] if i["symbol"] == opts["hedge_symbol"]), inst)
-    fut_px = (inst or {}).get("mark") or S
+    fut_px = (inst or {}).get("price") or (inst or {}).get("mark") or S
     base = {"symbol": m["symbol"], "expiry": expiry, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "data": {"spot": m["spot"], "chain_provider": ch["provider"], "chain_realtime": ch["realtime"],
                      "chain_delay_minutes": ch["delay_minutes"], "chain_fetched_at": ch["fetched_at"], "chain_as_of": ch.get("as_of"),

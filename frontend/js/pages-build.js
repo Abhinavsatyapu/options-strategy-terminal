@@ -49,9 +49,11 @@ OSIT.pages.hedge = {
         <label>Scale <input id="hs" type="number" step="0.05" value="1" style="width:80px"></label><span id="hout"></span></div>
         <p class="mut">Net delta = options delta ${fmt(h.options_delta, 1)} + futures qty. Rounding follows the PDF (toward zero, 5-share steps) and the venue lot size.</p></section>
       <section class="panel" style="margin-top:14px"><h3>Hedge venues for ${esc(r.symbol)}</h3>
-        ${hv.instruments.length ? table([{ h: "Venue", left: 1, k: "venue" }, { h: "Symbol", left: 1, k: "symbol" }, { h: "Mark", f: x => fmt(x.mark) }, { h: "Basis", f: x => fmt(x.basis) },
+        ${hv.instruments.length ? table([{ h: "Venue", left: 1, k: "venue" }, { h: "Symbol", left: 1, k: "symbol" }, { h: "Live price", f: x => fmt(x.price, 3) }, { h: "Bid / ask", f: x => x.bid ? `${fmt(x.bid, 3)} / ${fmt(x.ask, 3)}` : "—" },
+          { h: "Mark", f: x => fmt(x.mark, 3) }, { h: "Basis", f: x => fmt(x.basis) },
           { h: "Funding / interval", f: x => isNum(x.funding_rate) ? (x.funding_rate * 100).toFixed(4) + "% / " + x.funding_interval_h + "h" : "—" }, { h: "Funding APR", f: x => pct(x.funding_apr) },
-          { h: "Open interest", f: x => fmt(x.open_interest, 0) }, { h: "Max leverage", f: x => fmt(x.max_leverage, 0) }, { h: "Lot", f: x => fmt(x.lot_step, 4) }], hv.instruments)
+          { h: "Open interest", f: x => fmt(x.open_interest, 0) }, { h: "Max leverage", f: x => fmt(x.max_leverage, 0) }, { h: "Lot", f: x => fmt(x.lot_step, 4) }, { h: "Price source", left: 1, f: x => `<span class="mut">${esc(x.price_source || "")}</span>` }], hv.instruments)
+          + (hv.hyperliquid_listed ? "" : `<p class="neg">Hyperliquid has no market for ${esc(r.symbol)}; the hedge uses ${esc(hv.instruments[0].venue)} instead.</p>`)
           : `<div class="err-box"><strong>No listed perpetual or future was found for ${esc(r.symbol)}.</strong> The options legs are still valid, but the futures hedge cannot be executed. Checked: ${esc(hv.checked.join(", "))}.</div>`}
         ${hv.rejected.length ? `<details style="margin-top:8px"><summary>${hv.rejected.length} rejected match(es)</summary>${table([{ h: "Venue", left: 1, k: "venue" }, { h: "Symbol", left: 1, k: "symbol" }, { h: "Reason", left: 1, k: "reject_reason" }], hv.rejected)}</details>` : ""}
         ${Object.keys(hv.errors || {}).length ? `<p class="neg">Venue errors: ${esc(JSON.stringify(hv.errors))}</p>` : ""}</section>`;

@@ -87,7 +87,7 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     rt_cost = fees["total_roundtrip_est"]
     gates.append(_gate("Both targets profitable at expiry after costs", min_t - rt_cost > 0,
                        f"smaller target {_m(min_t)} − round-trip costs ${rt_cost:,.0f}", "PDF"))
-    gates.append(_gate("Futures hedge venue available", bool(r.get("hedge_instrument")),
+    gates.append(_gate("Futures hedge venue available (Hyperliquid preferred)", bool(r.get("hedge_instrument")),
                        (r["hedge_instrument"]["venue"] + " " + r["hedge_instrument"]["symbol"]) if r.get("hedge_instrument") else "none listed for this ticker", "PDF"))
     ev_known = r["data"]["events"].get("available")
     evs = r["data"]["events"].get("events") or []
@@ -182,13 +182,17 @@ def execution_orders(r, limits=DEFAULT_LIMITS):
     inst = r.get("hedge_instrument")
     q = r["hedge"]["qty"]
     if inst and q:
-        px = inst.get("mid") or inst.get("mark")
+        px = inst.get("price") or inst.get("mid") or inst.get("mark")
         side = "BUY" if q > 0 else "SELL"
-        lim = px * (1.0005 if q > 0 else 0.9995)
+        lim = px
+        worst = inst.get("ask") if q > 0 else inst.get("bid")
+        book = (f" Live book: bid {inst['bid']:.3f} / ask {inst['ask']:.3f}." if inst.get("bid") and inst.get("ask") else "")
         out.append({"step": len(out) + 1, "type": "futures",
-                    "text": f"{side} {abs(q):g} {inst['symbol']} on {inst['venue']} (≈ {abs(q):g} shares) — limit {lim:.2f}; place only after both spreads are filled, "
-                            f"and scale it by the filled fraction if a spread fills partially.",
-                    "side": side, "qty": abs(q), "limit": round(lim, 2), "instrument": inst["symbol"]})
+                    "text": f"{side} {abs(q):g} {inst['symbol']} on {inst['venue']} (≈ {abs(q):g} shares) — limit {lim:.2f} (live mid)"
+                            + (f", accept down to the {'ask' if q > 0 else 'bid'} {worst:.2f}" if worst else "") + "."
+                            + book + " Place only after both spreads are filled; scale it by the filled fraction if a spread fills partially.",
+                    "side": side, "qty": abs(q), "limit": round(lim, 3), "worst_acceptable": worst, "instrument": inst["symbol"],
+                    "price_source": inst.get("price_source")})
     elif q:
         out.append({"step": len(out) + 1, "type": "futures", "text": f"No hedge venue — the required {'long' if q > 0 else 'short'} {abs(q):g}-share hedge cannot be placed. Do not trade the options alone."})
     out.append({"step": len(out) + 1, "type": "check",

@@ -72,6 +72,8 @@ def strategy_checks(legs, hedge, ev: dict, capital: float, hedge_available: bool
             add("error", "QUOTE", f"{l.kind}{l.strike}: no live bid/ask")
     if not hedge_available:
         add("error", "NO_HEDGE", "No listed perpetual/future found for this ticker. Futures hedge cannot be executed.")
+    if hedge_available and hedge.instrument and not str(hedge.instrument.get("venue", "")).startswith("Hyperliquid"):
+        add("warn", "VENUE", f"Hyperliquid has no market for this ticker; hedge priced on {hedge.instrument.get('venue')}.")
     net_delta = ev["greeks"]["net"]["delta"]
     opt_delta = ev["greeks"]["options"]["delta"]
     if abs(opt_delta) > 1 and abs(net_delta) > 0.5 * abs(opt_delta):

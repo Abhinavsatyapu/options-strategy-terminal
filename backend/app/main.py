@@ -258,7 +258,7 @@ async def monitor_mark(sid: int):
     if fut.get("symbol"):
         d = await perps.discover(sym, sp["price"])
         inst = next((i for i in d["instruments"] if i["symbol"] == fut["symbol"]), None)
-        mark = (inst or {}).get("mark") or S
+        mark = (inst or {}).get("price") or (inst or {}).get("mark") or S
     fq, fe = float(fut.get("qty") or 0), float(fut.get("entry") or S)
     p = Params(**{k: v for k, v in (s["params"] or {}).items() if k in Params.__dataclass_fields__})
     ev = evaluate(legs, Hedge(qty=fq, entry=fe), S, T, p, basis=mark - S)
