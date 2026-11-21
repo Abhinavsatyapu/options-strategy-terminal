@@ -2,7 +2,7 @@
 from __future__ import annotations
 from datetime import date, datetime, timezone
 from .config import settings
-from .providers import alphavantage as av, cboe, tradier, yahoo, perps
+from .providers import alphavantage as av, cboe, tradier, yahoo, perps, eulerpool
 from .providers.base import ProviderError, NotEntitled, now_iso
 from .engine.risk import quote_issues
 from .engine import bs
@@ -29,8 +29,14 @@ async def options_all(symbol: str) -> dict:
                 if not tradier.enabled():
                     raise ProviderError("no token")
                 exps = await tradier.expirations(symbol)
-                c = {"provider": tradier.NAME, "realtime": not settings.tradier_sandbox, "expirations": exps, "lazy": True,
-                     "delay_minutes": 0 if not settings.tradier_sandbox else 15, "fetched_at": now_iso(), "quotes": []}
+                c = {"provider": tradier.NAME + (" sandbox" if settings.tradier_sandbox else ""), "realtime": not settings.tradier_sandbox,
+                     "expirations": exps, "lazy": "tradier", "delay_minutes": 0 if not settings.tradier_sandbox else 15, "fetched_at": now_iso(), "quotes": []}
+            elif name == "eulerpool":
+                if not eulerpool.enabled():
+                    raise ProviderError("no API key")
+                exps = await eulerpool.expirations(symbol)
+                c = {"provider": eulerpool.NAME, "realtime": False, "expirations": exps, "lazy": "eulerpool",
+                     "delay_minutes": None, "fetched_at": now_iso(), "quotes": []}
             else:
                 continue
             _note("options", name, True, None, c.get("realtime"))
@@ -57,8 +63,8 @@ async def expirations(symbol: str) -> dict:
 async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
     c = await options_all(symbol)
     if c.get("lazy"):
-        cc = await tradier.chain(symbol, expiry)
-        quotes = cc["quotes"]
+        cc = await (tradier.chain(symbol, expiry) if c["lazy"] == "tradier" else eulerpool.chain(symbol, expiry))
+        quotes = [dict(q) for q in cc["quotes"]]
     else:
         quotes = [dict(q) for q in c["quotes"] if q.get("expiry") == expiry]
     exps = c.get("expirations") or sorted({q["expiry"] for q in c["quotes"]})

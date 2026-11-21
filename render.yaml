@@ -18,9 +18,11 @@ services:
       - key: TRADIER_TOKEN
         sync: false
       - key: TRADIER_SANDBOX
-        value: "false"
+        value: "true"
+      - key: EULERPOOL_API_KEY
+        sync: false
       - key: OPTIONS_PROVIDERS
-        value: alphavantage,tradier,cboe
+        value: alphavantage,tradier,eulerpool,cboe
       - key: APP_PASSWORD
         sync: false
       - key: SESSION_SECRET

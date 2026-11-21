@@ -73,3 +73,8 @@ def test_manage_actions():
     a=D.manage(snap,{"total_exec":0,"spot":118,"futures_qty":-185},-250,4,[])
     assert a["action"]=="ADJUST" and a["adjust"]["futures_change"]==-65
     assert D.manage(snap,{"total_exec":0,"spot":118,"futures_qty":-185},-190,4,[])["action"]=="HOLD"
+
+def test_eulerpool_parser():
+    from app.providers.eulerpool import _parse_chain
+    j={"ticker":"AAPL","expiration":"2026-03-21","calls":[{"strike":180,"bid":5.2,"ask":5.35,"iv":0.234,"delta":0.542,"gamma":0.031,"theta":-0.082,"volume":12450}],"puts":[{"strike":175,"bid":2.1,"ask":2.2,"iv":0.25}]}
+    q=_parse_chain(j,"AAPL"); assert len(q)==2 and q[0]["kind"]=="C" and q[0]["mid"]==pytest.approx(5.275) and q[1]["expiry"]=="2026-03-21"

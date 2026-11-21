@@ -11,7 +11,7 @@ from `Options_strategy.pdf` and applies it to live US option chains. **Analysis 
 
 | Data | Provider (in order) | Notes |
 |---|---|---|
-| Option chains, bid/ask, IV, Greeks | Alpha Vantage `REALTIME_OPTIONS` → Tradier → Cboe delayed | AV realtime needs the 600 or 1200 req/min plan; on other plans AV returns sample data, which the app detects and skips. Cboe is ~15 min delayed and always labelled DELAYED. |
+| Option chains, bid/ask, IV, Greeks | Alpha Vantage `REALTIME_OPTIONS` → Tradier (free sandbox: 15-min delayed) → Eulerpool (free key) → Cboe delayed | AV realtime needs the 600 or 1200 req/min plan; on other plans AV returns sample data, which the app detects and skips. Cboe is ~15 min delayed and always labelled DELAYED. |
 | Underlying price | Tradier → Alpha Vantage (realtime entitlement) → Cboe → Yahoo | Status pill shows provider and live/delayed. |
 | Daily bars (HV, ATR, levels) | Alpha Vantage → Tradier → Yahoo chart | |
 | Earnings | Alpha Vantage `EARNINGS_CALENDAR` | Without a key, event risk is reported as UNKNOWN. |
@@ -23,7 +23,7 @@ No sample or synthetic prices are ever substituted when a provider fails.
 
 ## Environment variables (server only)
 
-`ALPHAVANTAGE_API_KEY`, `TRADIER_TOKEN`, `TRADIER_SANDBOX`, `OPTIONS_PROVIDERS`, `APP_PASSWORD` (optional login),
+`ALPHAVANTAGE_API_KEY`, `TRADIER_TOKEN`, `TRADIER_SANDBOX`, `EULERPOOL_API_KEY`, `OPTIONS_PROVIDERS`, `APP_PASSWORD` (optional login),
 `SESSION_SECRET`, `DATABASE_URL`, `CORS_ORIGINS`, `REALTIME_TTL`, `DELAYED_TTL`, `RISK_FREE_RATE`.
 
 ## Run locally

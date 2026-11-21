@@ -95,10 +95,14 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
                        ("none scheduled" if ev_known and not evs else ", ".join(e["date"] for e in evs)) if ev_known else "earnings calendar unavailable — unknown",
                        "RISK", hard=bool(evs)))
     stale = [l for l in legs if l.get("stale")]
-    gates.append(_gate("Leg quotes are current", not stale and r["data"]["chain_realtime"],
-                       "realtime" if (not stale and r["data"]["chain_realtime"]) else
-                       ("delayed feed" if not r["data"]["chain_realtime"] else f"stale: {', '.join(str(l['strike']) + l['kind'] for l in stale)} (market closed?)"),
+    gates.append(_gate("Leg quotes are current", not stale,
+                       "fresh quotes on all four legs" if not stale else f"stale: {', '.join(str(l['strike']) + l['kind'] for l in stale)} (market closed?)",
                        "RISK"))
+    rt = r["data"]["chain_realtime"]
+    dm = r["data"].get("chain_delay_minutes")
+    gates.append(_gate("Realtime option feed", rt,
+                       "realtime" if rt else f"delayed{f' {dm} min' if dm else ''} ({r['data']['chain_provider']}): check each leg's bid/ask in your broker before placing",
+                       "RISK", hard=False))
     wide = []
     thin = []
     for l in legs:

@@ -63,14 +63,15 @@ async def health():
 @app.get("/api/status", dependencies=[Depends(auth)])
 async def status():
     return {"time": now_iso(), "configured": {
-        "alphavantage": bool(settings.alphavantage_key), "tradier": bool(settings.tradier_token),
+        "alphavantage": bool(settings.alphavantage_key), "tradier": bool(settings.tradier_token), "eulerpool": bool(settings.eulerpool_key),
         "tradier_mode": "sandbox (delayed)" if settings.tradier_sandbox else "production",
         "options_provider_order": settings.options_providers, "database": settings.database_url.split(":")[0]},
         "providers": market.STATUS,
         "notes": {
             "alphavantage": "Realtime options require the 600 or 1200 requests/min premium plan; otherwise the API returns sample data, which this app detects and rejects.",
             "cboe": "Public Cboe delayed quotes (~15 min). Always labelled DELAYED.",
-            "tradier": "Real-time with a funded brokerage account token; sandbox tokens are delayed.",
+            "tradier": "Real-time with a funded brokerage account token. Free sandbox token: options delayed 15 min, no Greeks (computed here and labelled).",
+            "eulerpool": "Free key (100k requests/month). Options delay on the free plan is not documented, so it is labelled DELAYED.",
             "yahoo": "Used only for daily bars / fallback spot. Not exchange-grade real-time; never used for options.",
             "hyperliquid": "Public info API; includes HIP-3 builder dexes (e.g. trade.xyz stock perps).",
             "binance": "Public USDⓈ-M API; TradFi stock perps. Binance blocks some server regions (e.g. US).",
