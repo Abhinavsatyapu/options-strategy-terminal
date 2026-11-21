@@ -21,8 +21,38 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 
 
 @app.on_event("startup")
-def _startup():
+async def _startup():
     db.init()
+    asyncio.create_task(_selftest())
+
+
+async def _selftest(symbols=("HOOD", "AAPL")):
+    """Logs provider health once at boot (no prices, no secrets) so deployments can be verified from logs."""
+    import json, logging
+    from datetime import date as _d
+    log = logging.getLogger("uvicorn.error")
+    for sym in symbols:
+        row = {"selftest": sym}
+        try:
+            ex = await market.expirations(sym)
+            row.update(provider=ex["provider"], realtime=ex["realtime"], expirations=len(ex["expirations"]),
+                       first=ex["expirations"][:3], fallback_errors=ex.get("fallback_errors"))
+            exp = next((e for e in ex["expirations"] if (_d.fromisoformat(e) - _d.today()).days >= 2), ex["expirations"][0])
+            sp = await market.spot(sym)
+            T = service.years_to_expiry(exp)
+            oc = await market.options_all(sym)
+            ch = await market.chain(sym, exp, oc.get("spot") or sp["price"], T)
+            q = ch["quotes"]
+            row.update(expiry=exp, spot_provider=sp["provider"], quotes=len(q), usable=sum(1 for x in q if x.get("usable")),
+                       stale=sum(1 for x in q if x.get("stale")), with_iv=sum(1 for x in q if x.get("iv")),
+                       sample_issue=next((x["issues"] for x in q if x.get("issues")), None))
+            r = await service.generate(sym, exp, {})
+            row.update(generate_error=r.get("error"), decision=(r.get("decision") or {}).get("decision"),
+                       direction=r.get("direction"), legs=[f"{l['qty']:+.0f} {l['strike']:g}{l['kind']}" for l in r.get("legs", [])],
+                       hedge=(r.get("hedge") or {}).get("qty"))
+        except Exception as e:  # noqa: BLE001
+            row["error"] = str(e)[:400]
+        log.info("SELFTEST " + json.dumps(row, default=str))
 
 
 def _token() -> str:
