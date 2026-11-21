@@ -52,6 +52,26 @@ async def _selftest(symbols=("HOOD", "AAPL")):
             row.update(generate_error=r.get("error"), decision=(r.get("decision") or {}).get("decision"),
                        direction=r.get("direction"), legs=[f"{l['qty']:+.0f} {l['strike']:g}{l['kind']}" for l in r.get("legs", [])],
                        hedge=(r.get("hedge") or {}).get("qty"))
+            ev = r.get("evaluation") or {}
+            if ev:
+                t = ev["targets"]
+                row["pnl"] = {k: round(v, 0) if isinstance(v, (int, float)) else v for k, v in {
+                    "up_target": t["up_target"], "down_target": t["down_target"],
+                    "up_opt_today": t["up_option_today"], "down_opt_today": t["down_option_today"],
+                    "up_opt_expiry": t["up_option_expiry"], "down_opt_expiry": t["down_option_expiry"],
+                    "up_fut": t["up_fut"], "down_fut": t["down_fut"], "mm_reserve": t["mm_reserve"],
+                    "net_up_today": t["est_up_net_today"], "net_down_today": t["est_down_net_today"],
+                    "net_up_expiry": t["est_up_net_expiry"], "net_down_expiry": t["est_down_net_expiry"],
+                    "net_premium": ev["net_premium_mid"], "max_profit": ev["max"]["max_profit"], "max_loss": ev["max"]["max_loss"],
+                    "max_loss_in_range": ev["max"]["max_loss_in_range"], "margin": ev["margin"]["total"],
+                    "fees_roundtrip": ev["fees"]["total_roundtrip_est"], "theta_day": ev["greeks"]["net"]["theta"]}.items()}
+                row["pnl"]["breakevens"] = ev["breakevens_expiry"]
+                row["pnl"]["tail"] = ev["max"].get("note")
+                row["scenarios"] = [(x["label"], round(x["S"], 2), round(x["total_today"]), round(x["total_expiry"])) for x in ev["scenarios"]]
+                d = r.get("decision") or {}
+                mg = d.get("management") or {}
+                row["mgmt"] = {"take_profit": round((mg.get("take_profit") or {}).get("value") or 0), "stop": round((mg.get("stop_loss") or {}).get("value") or 0)}
+                row["capital"] = r["params"]["capital"]
         except Exception as e:  # noqa: BLE001
             row["error"] = str(e)[:400]
         log.info("SELFTEST " + json.dumps(row, default=str))
