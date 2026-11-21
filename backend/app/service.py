@@ -45,11 +45,11 @@ async def gather_market(symbol: str, expiry: str):
     ev_task = asyncio.create_task(market.events(symbol, expiry))
     sp = await spot_task
     oc = await market.options_all(symbol)
-    # price the chain against the chain provider's own underlying when it has one (keeps IV consistent with quotes)
-    chain_spot = oc.get("spot") or sp["price"]
+    # reference price: Hyperliquid live perp mid when listed (market.spot), else the chain's own underlying
+    chain_spot = sp["price"] if sp.get("source") == "hyperliquid_perp" else (oc.get("spot") or sp["price"])
     T = years_to_expiry(expiry)
     ch = await market.chain(symbol, expiry, chain_spot, T)
-    hedges_task = asyncio.create_task(market.hedges(symbol, sp["price"]))
+    hedges_task = asyncio.create_task(market.hedges(symbol, sp.get("stock_price") or sp["price"]))
     bars, events, hedges = await bars_task, await ev_task, await hedges_task
     return {"symbol": symbol, "spot": sp, "chain_spot": chain_spot, "T": T, "chain": ch, "bars": bars, "events": events, "hedges": hedges}
 
@@ -130,6 +130,11 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     checks = strategy_checks(legs, h, ev, p.capital, bool(inst), m["events"]["events"], expiry, not ch["realtime"])
     if not m["events"]["available"]:
         checks.append({"level": "warn", "code": "EVENTS_UNKNOWN", "message": m["events"]["message"]})
+    sq = m["spot"]
+    if sq.get("source") == "hyperliquid_perp" and sq.get("stock_price"):
+        gap = (sq["price"] - sq["stock_price"]) / sq["stock_price"]
+        if abs(gap) > 0.01:
+            checks.append({"level": "warn", "code": "PERP_GAP", "message": f"Hyperliquid perp {sq['price']:.2f} is {gap:+.1%} from the stock's last price {sq['stock_price']:.2f} ({sq.get('stock_provider')}). Option quotes reflect the stock; expect the gap to close at the open."})
     stale_legs = [f"{l.strike:g}{l.kind}" for l in legs for q in quotes if q.get("contract") == l.contract and q.get("stale")]
     if stale_legs:
         checks.append({"level": "warn", "code": "STALE", "message": f"Stale quotes on {', '.join(stale_legs)} (market closed or illiquid) — prices not executable now."})
@@ -245,6 +250,8 @@ async def evaluate_custom(symbol: str, expiry: str, body: dict) -> dict:
     m_sp = await market.spot(symbol)
     oc = await market.options_all(symbol)
     S = float(body.get("spot") or oc.get("spot") or m_sp["price"])
+    if m_sp.get("source") == "hyperliquid_perp" and not body.get("spot"):
+        S = m_sp["price"]
     T = years_to_expiry(expiry)
     if body.get("days_forward"):
         T = max(T - float(body["days_forward"]) / 365, 0)

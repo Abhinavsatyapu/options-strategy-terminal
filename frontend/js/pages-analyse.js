@@ -196,7 +196,8 @@ function marketBlock(r) {
   const a = r.market; if (!a) return "";
   const em = a.expected_move;
   return `<section class="panel" style="margin-top:14px"><h3>A. Market view: price, volatility and levels ${feedTag(r.data.chain_realtime, r.data.chain_delay_minutes)}</h3>
-  <div class="grid g3"><dl class="kv"><dt>Underlying (chain)</dt><dd>${fmt(r.data.chain_spot)}</dd><dt>Last quote</dt><dd>${fmt(r.data.spot.price)} <span class="mut">${esc(r.data.spot.provider)}</span></dd>
+  <div class="grid g3"><dl class="kv"><dt>Underlying (chain)</dt><dd>${fmt(r.data.chain_spot)}</dd><dt>Reference price</dt><dd>${fmt(r.data.spot.price, 3)} <span class="mut">${esc(r.data.spot.provider)}</span></dd>
+    ${r.data.spot.stock_price ? `<dt>Stock last price</dt><dd>${fmt(r.data.spot.stock_price)} <span class="mut">${esc(r.data.spot.stock_provider || "")}, perp gap ${fmt(r.data.spot.basis_vs_stock)}</span></dd>` : ""}
     <dt>Direction / trend</dt><dd>${esc(a.trend.label)}</dd><dt>5-day return</dt><dd>${pct(a.trend.ret_5d)}</dd><dt>Days to expiry</dt><dd>${fmt(r.dte_days, 1)}</dd></dl>
   <dl class="kv"><dt>ATM implied vol</dt><dd>${pct(a.atm_iv)}</dd><dt>HV20 / HV60</dt><dd>${pct(a.hv20)} / ${pct(a.hv60)}</dd><dt>ATR(14)</dt><dd>${fmt(a.atr14)} (${pct(a.atr_pct)})</dd>
     <dt>Expected move 1σ</dt><dd>±${fmt(em.iv_1sigma)}</dd><dt>Straddle-implied</dt><dd>±${fmt(em.straddle)}</dd></dl>

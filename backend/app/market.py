@@ -96,6 +96,31 @@ async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
 
 
 async def spot(symbol: str) -> dict:
+    """Reference price: Hyperliquid perp live mid when the ticker is listed there (sanity-checked against the
+    stock's last price), otherwise the best stock quote."""
+    stock = await stock_quote(symbol)
+    try:
+        insts = await perps.hyperliquid(symbol)
+    except Exception as e:  # noqa: BLE001
+        insts = []
+        _note("quote", "hyperliquid", False, str(e))
+    ref = stock.get("price")
+    good = [i for i in insts if i.get("price") and (not ref or abs(i["price"] / ref - 1) <= perps.MAX_DEVIATION)]
+    good.sort(key=lambda x: -(x.get("day_volume_usd") or 0))
+    if good:
+        i = good[0]
+        _note("quote", "hyperliquid", True, None, True)
+        return {"provider": f"Hyperliquid {i['symbol']} live perp mid", "price": i["price"], "bid": i.get("bid"), "ask": i.get("ask"),
+                "realtime": True, "delay_minutes": 0, "as_of": now_iso(), "fetched_at": now_iso(), "source": "hyperliquid_perp",
+                "perp_symbol": i["symbol"], "stock_price": ref, "stock_provider": stock.get("provider"),
+                "stock_realtime": stock.get("realtime"), "basis_vs_stock": (i["price"] - ref) if ref else None,
+                "note": "Perp price, not the stock's own quote. It trades 24/7; the stock and its options do not.",
+                "fallback_errors": stock.get("fallback_errors")}
+    stock["source"] = "stock"
+    return stock
+
+
+async def stock_quote(symbol: str) -> dict:
     errors = {}
     order = []
     if tradier.enabled():
