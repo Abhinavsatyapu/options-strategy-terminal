@@ -46,7 +46,19 @@ async def options_all(symbol: str) -> dict:
         except Exception as e:  # noqa: BLE001
             errors[name] = str(e)
             _note("options", name, False, str(e))
-    raise ProviderError("No options provider returned data for %s: %s" % (symbol, errors))
+    why = "; ".join(f"{k}: {_short(v)}" for k, v in errors.items())
+    raise ProviderError(f"No options chain available for {symbol}. {why}.")
+
+
+def _short(msg: str) -> str:
+    m = str(msg)
+    if "no API key" in m or "no token" in m:
+        return "not connected"
+    if "No options data" in m or "HTTP 404" in m:
+        return "has no options for this ticker"
+    if "HTTP 403" in m:
+        return "refuses cloud servers"
+    return m[:80]
 
 
 async def expirations(symbol: str) -> dict:

@@ -136,9 +136,25 @@ function renderReport() {
   const el = document.getElementById("rep"); if (!el) return;
   const r = S().report;
   if (!r) { el.innerHTML = needSelection(); return; }
-  if (r.error) { el.innerHTML = errorBox(r.error, "Try another expiry, widen capital, or check the Options chain page for missing quotes.") + marketBlock(r); return; }
+  if (r.error) {
+    const noChain = /No options chain available/.test(r.error);
+    if (noChain && r.symbol) pdfFutHistory(r.symbol);
+    el.innerHTML = errorBox(r.error, noChain
+      ? "None of the connected free sources lists options for this ticker. Check the symbol, or add a Tradier token (Settings & data connections) for wider coverage."
+      : "Try another expiry, change capital, or check the Options chain page for missing quotes.") + (r.market ? marketBlock(r) : "") + `<div id="futHist"></div>`;
+    return;
+  }
   const ev = r.evaluation, t = ev.targets, h = r.hedge, m = ev.max;
+  const hi = r.hedge_instrument;
   el.innerHTML = decisionBlock(r) + `
+  <section class="panel fut-headline" style="margin-top:14px">
+    <div><span class="k">Futures hedge quantity</span>
+      <span class="v ${h.qty < 0 ? "neg" : "pos"}">${h.direction} ${fmt(Math.abs(h.qty), Math.abs(h.qty) % 1 ? 3 : 0)}</span>
+      <span class="mut">${hi ? esc(hi.symbol) + " on " + esc(hi.venue) + " (1 unit = 1 share)" : "no hedge venue listed"}</span></div>
+    <dl class="kv"><dt>Entry (live mid)</dt><dd>${fmt(r.futures_price, 3)}</dd><dt>Notional</dt><dd>${money(Math.abs(h.qty) * r.futures_price)}</dd>
+      <dt>PDF formula before rounding</dt><dd>${fmt(h.pdf_qty_raw, 1)}</dd><dt>Delta-neutral would be</dt><dd>${fmt(h.delta_neutral_qty, 1)}</dd>
+      <dt>Net delta after hedge</dt><dd>${fmt(h.net_delta, 1)} sh</dd></dl>
+  </section>
   <div class="grid g4" style="margin-top:14px">
     <div class="metric panel"><span class="v">${r.direction === "BULL" ? "Bull" : "Bear"} form</span><span class="k">${esc(r.recommendation.why_strategy)}</span></div>
     <div class="metric panel"><span class="v">${signed(Math.min(t.est_up_net_expiry, t.est_down_net_expiry))}</span><span class="k">worse of the two expiry targets (after MM reserve)</span></div>
@@ -348,3 +364,16 @@ OSIT.pages.rules = {
     } catch (e) { document.getElementById("kb").innerHTML = errorBox(e); }
   },
 };
+
+async function pdfFutHistory(sym) {
+  try {
+    const recs = (await api("/api/pdf/records")).records.filter(x => x.tkr === sym);
+    const el = document.getElementById("futHist"); if (!el) return;
+    if (!recs.length) { el.innerHTML = `<p class="mut" style="margin-top:12px">${esc(sym)} is not in the PDF, so there is no historical futures quantity to show either.</p>`; return; }
+    el.innerHTML = `<section class="panel" style="margin-top:14px"><h3>Futures quantities the PDF used for ${esc(sym)} <span class="tag inf">History, not a recommendation</span></h3>
+      <p class="mut">A current hedge needs the options chain: the PDF sizes futures from the option P&amp;L at both targets. These are the sheet's own trades.</p>${table([
+      { h: "Page", f: x => x.page }, { h: "Date", left: 1, k: "date" }, { h: "Expiry", left: 1, k: "exp" }, { h: "Futures qty", f: x => `<strong>${qtyS(x.futq)}</strong>` },
+      { h: "Entry", f: x => fmt(x.fute) }, { h: "Exit", f: x => fmt(x.futx) }, { h: "Investment", f: x => money(x.inv) },
+      { h: "Legs", left: 1, f: x => x.legs.map(l => `${l.qty > 0 ? "+" : "−"}${Math.abs(l.qty)} ${l.strike}${l.type}`).join("  ") }], recs)}</section>`;
+  } catch (e) { /* history is optional */ }
+}

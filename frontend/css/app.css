@@ -114,3 +114,7 @@ details summary{cursor:pointer;color:var(--muted)}
 .decision.take .verdict{color:var(--up)} .decision.skip .verdict{color:var(--down)}
 .action{padding:10px 12px;border-radius:var(--r-s);background:var(--panel-2);margin-bottom:12px;border-left:4px solid var(--muted)}
 .action.hold{border-color:var(--up)} .action.adjust,.action.reduce{border-color:var(--signal)} .action.exit{border-color:var(--down)}
+.fut-headline{display:flex;gap:28px;align-items:center;flex-wrap:wrap;border-left:4px solid var(--signal)}
+.fut-headline .k{display:block;color:var(--muted);font-size:12px}
+.fut-headline .v{display:block;font:600 30px/1.1 var(--fc);margin:2px 0}
+.fut-headline .kv{min-width:280px}

@@ -51,13 +51,17 @@ inp.addEventListener("keydown", e => {
   } else if (e.key === "Escape") list.hidden = true;
 });
 list.addEventListener("mousedown", e => { const li = e.target.closest("li[data-i]"); if (li) OSIT.selectTicker(results[+li.dataset.i].symbol); });
-inp.addEventListener("blur", () => setTimeout(() => (list.hidden = true), 150));
+inp.addEventListener("blur", () => setTimeout(() => {
+  list.hidden = true;
+  const typed = inp.value.trim().toUpperCase();
+  if (typed && typed !== S().symbol) OSIT.selectTicker(typed);  // typing a ticker is enough
+}, 200));
 
 const expSel = document.getElementById("expirySelect"), genBtn = document.getElementById("generateBtn");
 
 OSIT.selectTicker = async (sym, preferExp) => {
   sym = sym.toUpperCase(); list.hidden = true; inp.value = sym;
-  if (sym !== S().symbol) { S().report = null; S().sim = null; }
+  if (sym !== S().symbol) { S().report = null; S().sim = null; S().expirations = []; S().expiry = ""; }
   S().symbol = sym; localStorage.setItem("osit.symbol", sym);
   expSel.disabled = true; genBtn.disabled = true; expSel.innerHTML = `<option>Loading expiries…</option>`;
   setStatus("", `Loading ${sym} option expiries…`);
@@ -74,7 +78,9 @@ OSIT.selectTicker = async (sym, preferExp) => {
     if (preferExp) location.hash = "#strategy";
   } catch (e) {
     expSel.innerHTML = `<option>No expiries</option>`;
-    setStatus("err", esc(e.message));
+    S().report = { error: e.message, symbol: sym };
+    setStatus("err", `${esc(sym)}: no options chain available`);
+    if (location.hash === "#strategy") route();
   }
 };
 
@@ -96,6 +102,8 @@ OSIT.generate = async (quiet) => {
   }
 };
 genBtn.addEventListener("click", async () => {
+  const typed = inp.value.trim().toUpperCase();
+  if (typed && typed !== S().symbol) { await OSIT.selectTicker(typed); if (!S().expiry) return; }
   await OSIT.generate();
   if (location.hash === "#strategy") route(); else location.hash = "#strategy";
 });
