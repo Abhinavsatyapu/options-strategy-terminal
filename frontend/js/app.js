@@ -101,6 +101,11 @@ OSIT.generate = async (quiet) => {
     if (!quiet) { genBtn.disabled = false; genBtn.textContent = "Analyse & generate strategy"; }
   }
 };
+OSIT.useExpiry = async e => {
+  if (!S().expirations.includes(e)) return;
+  expSel.value = e; S().expiry = e; localStorage.setItem("osit.expiry", e);
+  await OSIT.generate(); route();
+};
 genBtn.addEventListener("click", async () => {
   const typed = inp.value.trim().toUpperCase();
   if (typed && typed !== S().symbol) { await OSIT.selectTicker(typed); if (!S().expiry) return; }

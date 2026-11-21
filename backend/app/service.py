@@ -155,6 +155,26 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     stale_legs = [f"{l.strike:g}{l.kind}" for l in legs for q in quotes if q.get("contract") == l.contract and q.get("stale")]
     if stale_legs:
         checks.append({"level": "warn", "code": "STALE", "message": f"Stale quotes on {', '.join(stale_legs)} (market closed or illiquid) — prices not executable now."})
+    # If the chosen expiry cannot collect theta, look for the nearest expiry that can (same rules)
+    if ev["greeks"]["net"]["theta"] <= 0 and not opts.get("_no_scan"):
+        try:
+            exps = (await market.expirations(m["symbol"]))["expirations"]
+            today = date.today()
+            near = sorted([e for e in exps if e != expiry and 2 <= (date.fromisoformat(e) - today).days <= 14],
+                          key=lambda e: abs((date.fromisoformat(e) - today).days - 7))[:4]
+            for e in near:
+                T2 = years_to_expiry(e)
+                ch2 = await market.chain(m["symbol"], e, S, T2)
+                c2, _ = S_.enumerate_candidates(ch2["quotes"], S, T2, p, direction, sigma_range=sig, bands={
+                    "up": (0.5 * atm_iv * math.sqrt(T2), 1.25 * atm_iv * math.sqrt(T2)), "down": (0.5 * atm_iv * math.sqrt(T2), 1.25 * atm_iv * math.sqrt(T2)),
+                    "up_mid": rm["up_sigma"]["median"] * atm_iv * math.sqrt(T2), "down_mid": rm["down_sigma"]["median"] * atm_iv * math.sqrt(T2)}, ref=ref)
+                if c2 and c2[0]["metrics"]["theta_positive"]:
+                    report_suggestion = {"expiry": e, "theta": c2[0]["metrics"]["theta_unit"] * S_.size_candidate(c2[0], S, p),
+                                         "legs": [f"{'+' if l.qty > 0 else '−'}{abs(l.contracts):g} {l.strike:g}{l.kind}" for l in c2[0]["legs"]]}
+                    base["expiry_suggestion"] = report_suggestion
+                    break
+        except Exception:  # noqa: BLE001
+            pass
     # funding carry to expiry
     funding = None
     if inst and inst.get("funding_rate") is not None:
@@ -209,6 +229,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "Today-balanced P&L drifts so one target becomes negative at expiry after re-pricing.",
     ]
     report = dict(base)
+    report.setdefault("expiry_suggestion", None)
     report.update({
         "direction": best["direction"], "trend_context": trend,
         "legs": legs_to_dict(legs), "why": why, "debit_contracts": n,

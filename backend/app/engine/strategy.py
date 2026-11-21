@@ -125,8 +125,11 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
     lo_f, hi_f = PDF["credit_finances_debit"]["value"]
     for c in out:
         c["metrics"]["pdf_financing_ok"] = lo_f <= c["metrics"]["credit_finances_debit"] <= hi_f
-    # PDF trades finance the debit with the credit spread: candidates inside the observed band rank first
-    out.sort(key=lambda c: (not c["metrics"]["pdf_financing_ok"], -c["metrics"]["score"]))
+        th = sum(l.qty * bs.greeks(l.kind, S, l.strike, T, l.iv or 0, p.r, p.q)["theta"] for l in c["legs"])
+        c["metrics"]["theta_unit"] = th
+        c["metrics"]["theta_positive"] = th > 0
+    # Sheet rules first: collects time decay (65/73 rows; the rest are typo rows), credit finances the debit; then profile match
+    out.sort(key=lambda c: (not c["metrics"]["theta_positive"], not c["metrics"]["pdf_financing_ok"], -c["metrics"]["score"]))
     return out, None
 
 

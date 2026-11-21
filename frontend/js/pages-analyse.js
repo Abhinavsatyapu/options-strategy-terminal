@@ -328,6 +328,8 @@ function decisionBlock(r) {
   return `<section class="panel decision ${take ? "take" : "skip"}"><div class="row" style="justify-content:space-between">
     <div><h3>A. Market view and decision</h3><p class="verdict">${take ? "Take trade" : "No trade"}</p><p>${esc(d.summary)}</p></div>
     <div class="mut">${esc(r.symbol)} ${esc(r.expiry)}, underlying ${fmt(r.data && r.data.chain_spot)}, ${r.market ? esc(r.market.trend.label.toLowerCase()) + ", ATM IV " + pct(r.market.atm_iv) + ", HV20 " + pct(r.market.hv20) : ""}</div></div>
+    ${r.expiry_suggestion ? `<p class="row"><span>This expiry can't collect time decay the way your sheet's trades do. <strong>${esc(r.expiry_suggestion.expiry)}</strong> can (${esc(r.expiry_suggestion.legs.join("  "))}).</span>
+      <button class="primary" onclick="OSIT.useExpiry('${esc(r.expiry_suggestion.expiry)}')">Use ${esc(r.expiry_suggestion.expiry)}</button></p>` : ""}
     ${table([{ h: "Check", left: 1, k: "name" }, { h: "Result", left: 1, f: g => g.pass ? '<span class="pos">Pass</span>' : g.hard ? '<span class="neg">Fail</span>' : '<span class="mut">Caution</span>' },
       { h: "Detail", left: 1, f: g => esc(g.detail) }, { h: "Source", left: 1, f: g => SRC[g.source] || esc(g.source) }], d.gates)}</section>`;
 }

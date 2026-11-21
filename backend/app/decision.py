@@ -47,6 +47,7 @@ RULEBOOK = {
     ],
     "observed": [
         ("Expiry choice", "Weekly options, 2–9 days to expiry at entry (median 7).", "32 trades"),
+        ("Time decay", "Positions collect theta at entry (median 0.32% of capital per day).", "65/73 rows; the 8 exceptions are typo/blurred rows"),
         ("Exit timing", "Every trade closed before expiry, after a median 54% of the time to expiry (IQR 38–75%).", "32 trades"),
         ("Profit taken", "Realised option+futures P&L was a median 23% of the smaller expiry target (IQR 13–33%).", "32 trades"),
         ("Investment", "Investment ≈ 0.88 × futures notional.", "median 0.88"),
@@ -129,6 +130,11 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     tp = PDF_OBS["booked_to_min_target"]["median"] * min_t
     gates.append(_gate("Expected take-profit covers costs", tp >= limits["min_edge_to_cost"] * rt_cost,
                        f"take-profit ${tp:,.0f} (23% of smaller target) vs 1.5 × costs ${limits['min_edge_to_cost'] * rt_cost:,.0f}", "RISK"))
+    th = ev["greeks"]["net"]["theta"]
+    sug = r.get("expiry_suggestion")
+    gates.append(_gate("Collects time decay (theta > 0)", th > 0,
+                       f"net theta ${th:,.2f}/day" + ("" if th > 0 else (f"; try expiry {sug['expiry']} (theta ${sug['theta']:,.2f}/day)" if sug else "; no nearby expiry fixes it")),
+                       "PDF-OBS"))
     prof = r.get("ticker_profile")
     if prof:
         usual_bull = prof["bull_rows"] >= prof["bear_rows"]
