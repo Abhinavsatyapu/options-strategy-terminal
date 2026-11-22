@@ -50,15 +50,20 @@ async def _ivrv(sym, bars):
 async def run_model_backtest(tickers=BT_TICKERS, weeks=52):
     from . import synth_backtest as SB
     from .providers import yahoo
+    import logging, time as _t
+    log = logging.getLogger("uvicorn.error")
     per, meta = {}, {}
     for sym in tickers:
+        t0 = _t.time()
         try:
-            bars = await yahoo.daily(sym, "2y")
-            r, iv, rv = await _ivrv(sym, bars)
+            bars = await asyncio.wait_for(yahoo.daily(sym, "2y"), 40)
+            r, iv, rv = await asyncio.wait_for(_ivrv(sym, bars), 40)
             per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks)
+            log.info("BTPROG %s bars=%d ivrv=%.2f trades=%d secs=%.1f", sym, len(bars), r, len(per[sym]), _t.time() - t0)
             meta[sym] = {"ivrv": round(r, 2), "iv_now": iv, "rv_now": rv, "bars": len(bars), "from": bars[0]["date"], "to": bars[-1]["date"]}
         except Exception as e:  # noqa: BLE001
-            meta[sym] = {"error": str(e)[:120]}
+            meta[sym] = {"error": (str(e) or type(e).__name__)[:120]}
+            log.info("BTPROG %s error %s", sym, meta[sym]["error"])
     summ = SB.summarise(per)
     MODEL_BT.update({"at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
                      "method": SB.__doc__})
@@ -69,6 +74,7 @@ async def _model_backtest_boot():
     import json, logging
     log = logging.getLogger("uvicorn.error")
     await asyncio.sleep(20)
+    log.info("BTSTART model backtest")
     try:
         r = await run_model_backtest()
         s = r["summary"]
