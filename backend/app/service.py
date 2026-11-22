@@ -215,7 +215,16 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     comps.append(_config_summary("D1", "Same legs, delta-neutral futures hedge", ld, hrd, evd, S, em, p.capital, bool(inst)))
     le, he, hre, eve = S_.finalize(best, n, S, T, p, inst, fut_px, hedge_scale=0.75)
     comps.append(_config_summary("D2", "Same legs, 0.75× PDF hedge", le, hre, eve, S, em, p.capital, bool(inst)))
+    from .synth_backtest import LAST as _BT
+    cfgs = ((_BT.get("summary") or {}).get("configs") or {})
     for c in comps:
+        key = c["id"] if c["id"] in ("D1", "D2") else f"{c['id']}@{p.hedge_factor:.2f}"
+        bt = cfgs.get(key)
+        if bt:
+            o, t = bt["overall"], (bt["per_ticker"] or {}).get(m["symbol"])
+            c["backtest"] = {"key": key, "total": o["total"], "win_rate": o["win_rate"], "worst": o["worst"], "sharpe": o["sharpe"],
+                             "max_drawdown": o["max_drawdown"], "prediction_error": (o.get("prediction_error_at_target") or {}).get("median_abs"),
+                             "ticker_total": t and t["total"], "ticker_win_rate": t and t["win_rate"]}
         if c["id"] == "C":
             c["backtest_note"] = "Rejected by backtest: credit 1.5× debit lost money in every run (14 tickers × 52 weeks)."
     rec = next(c for c in comps if c["id"] == "A")  # adopted from backtest: A (best risk-adjusted), not the ex-ante score

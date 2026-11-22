@@ -156,7 +156,12 @@ OSIT.pages.compare = {
       { h: "Up expiry", f: x => signed(x.up_expiry_net) }, { h: "Down expiry", f: x => signed(x.down_expiry_net) },
       { h: "Worst within ±2σ", f: x => signed(x.loss_within_2sigma) }, { h: "Max loss", f: x => x.max_loss == null ? '<span class="neg">Unbounded</span>' : signed(x.max_loss) },
       { h: "Max profit", f: x => x.max_profit == null ? "Unbounded" : signed(x.max_profit) }, { h: "Reward/risk", f: x => fmt(x.risk_reward) },
-      { h: "Hedge efficiency", f: x => pct(x.hedge_efficiency, 0) }, { h: "Score", f: x => `<strong>${fmt(x.score, 2)}</strong>` }], c)}
+      { h: "Hedge efficiency", f: x => pct(x.hedge_efficiency, 0) }, { h: "Score", f: x => `<strong>${fmt(x.score, 2)}</strong>` },
+      { h: "Backtest P&L (14 tickers, 52 wk)", f: x => x.backtest ? signed(x.backtest.total) : '<span class="mut">running…</span>' },
+      { h: "Backtest win rate", f: x => x.backtest ? pct(x.backtest.win_rate, 0) : "" },
+      { h: "Worst week", f: x => x.backtest ? signed(x.backtest.worst) : "" },
+      { h: "Forecast error at target", f: x => x.backtest && x.backtest.prediction_error != null ? money(x.backtest.prediction_error) : "" },
+      { h: "This ticker (52 wk)", f: x => x.backtest && x.backtest.ticker_total != null ? signed(x.backtest.ticker_total) : "" }], c)}
       <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p>★ <strong>Adopted strategy:</strong> ${esc((c.find(x => x.id === r.recommended) || {}).adopted_note || "")} Chosen from the 52-week backtest (14 tickers): best risk-adjusted result inside the 95–98% hedge range. D2 earned more in a rising market but had the deepest single-week loss; C lost money in every run.</p></section>`;
   },
 };
