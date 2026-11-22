@@ -212,7 +212,10 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     comps.append(_config_summary("D1", "Same legs, delta-neutral futures hedge", ld, hrd, evd, S, em, p.capital, bool(inst)))
     le, he, hre, eve = S_.finalize(best, n, S, T, p, inst, fut_px, hedge_scale=0.75)
     comps.append(_config_summary("D2", "Same legs, 0.75× PDF hedge", le, hre, eve, S, em, p.capital, bool(inst)))
-    rec = max(comps, key=lambda c: c["score"])
+    for c in comps:
+        if c["id"] == "C":
+            c["backtest_note"] = "Rejected by backtest: credit 1.5× debit lost money in every run (14 tickers × 52 weeks)."
+    rec = max([c for c in comps if c["id"] != "C"] or comps, key=lambda c: c["score"])
     trend = ana["trend"]["label"]
     risks = [
         f"Beyond ${max(l.strike for l in legs if l.kind == 'C'):g} (upside) or below ${min(l.strike for l in legs if l.kind == 'P'):g} (downside) the futures leg is no longer offset by option payoff."

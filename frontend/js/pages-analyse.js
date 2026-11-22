@@ -325,7 +325,7 @@ OSIT.pages.expiry = {
   },
 };
 
-const SRC = { "PDF": '<span class="tag conf">PDF rule</span>', "PDF-OBS": '<span class="tag inf">Observed in PDF</span>', "INTERP": '<span class="tag inf">Interpretation</span>', "RISK": '<span class="tag">Risk rule (added)</span>' };
+const SRC = { "PDF": '<span class="tag conf">PDF rule</span>', "PDF-OBS": '<span class="tag inf">Observed in PDF</span>', "INTERP": '<span class="tag inf">Interpretation</span>', "RISK": '<span class="tag">Risk rule (added)</span>' , "USER+BACKTEST": '<span class="tag">Your rule, backtested</span>', "BACKTEST": '<span class="tag">Backtest</span>' };
 
 function decisionBlock(r) {
   const d = r.decision; if (!d) return "";
@@ -346,11 +346,12 @@ function ordersBlock(r) {
     <ol class="steps">${d.orders.map(o => `<li>${esc(o.text)}${o.legs ? `<div class="mut" style="margin-top:4px">${o.legs.map(l => `${l.side} ${l.contracts} × ${l.strike}${l.kind} limit ${fmt(l.limit)} (bid ${fmt(l.bid)} / ask ${fmt(l.ask)})`).join("; ")}</div>` : ""}</li>`).join("")}</ol>
     <p class="mut">Analysis only: nothing is sent to a broker or exchange. Enter these orders yourself.</p></section>
   ${g ? `<section class="panel" style="margin-top:14px"><h3>G. Trade management</h3><dl class="kv">
+    ${g.target_exit ? `<dt>Unwind at short strike ${SRC[g.target_exit.source] || ""}</dt><dd>${fmt(g.target_exit.levels.downside)} / ${fmt(g.target_exit.levels.upside)}</dd>` : ""}
     <dt>Take profit ${SRC[g.take_profit.source]}</dt><dd>${signed(g.take_profit.value)}</dd>
     <dt>Stop loss ${SRC[g.stop_loss.source]}</dt><dd>${signed(g.stop_loss.value)}</dd>
     <dt>Invalidation ${SRC[g.invalidation.source]}</dt><dd>${fmt(g.invalidation.levels.credit_wing)} / ${fmt(g.invalidation.levels.debit_short_strike)}</dd>
     <dt>Review by ${SRC[g.time.source]}</dt><dd>${fmt(g.time.review_after_days, 1)} days</dd></dl>
-    <ul class="why" style="margin-top:8px">${["take_profit", "stop_loss", "invalidation", "time", "hedge", "no_averaging"].map(k => `<li>${esc(g[k].rule)} ${SRC[g[k].source]}</li>`).join("")}</ul></section>` : ""}`;
+    <ul class="why" style="margin-top:8px">${["target_exit", "take_profit", "stop_loss", "invalidation", "time", "hedge", "no_averaging"].filter(k => g[k]).map(k => `<li>${esc(g[k].rule)} ${SRC[g[k].source] || ""}</li>`).join("")}</ul></section>` : ""}`;
 }
 
 /* ---------- PDF knowledge base ---------- */

@@ -66,6 +66,8 @@ async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull"):
             log.info("BTPROG %s error %s", sym, meta[sym]["error"])
     summ = SB.summarise(per)
     MODEL_BT.setdefault("modes", {})[mode] = {"summary": summ, "meta": meta}
+    if mode == "bull":
+        SB.LAST.clear(); SB.LAST.update({"summary": summ, "meta": meta, "at": now_iso()})
     MODEL_BT.update({"mode": mode, "at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
                      "method": SB.__doc__})
     return MODEL_BT
@@ -77,7 +79,7 @@ async def _model_backtest_boot():
     await asyncio.sleep(20)
     log.info("BTSTART model backtest")
     try:
-        mode = "trend"
+        mode = "bull"
         r = await run_model_backtest(mode=mode)
         s = r["summary"]
         log.info("BTMETA %s", json.dumps(r["meta"]))

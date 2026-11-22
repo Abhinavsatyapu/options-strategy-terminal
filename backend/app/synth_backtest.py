@@ -26,6 +26,7 @@ from .engine.analytics import hist_vol
 from .engine.pdf_rules import PDF
 from . import pdf_profile
 
+LAST: dict = {}  # latest summary, read by decision.decide() as a soft per-ticker gate
 HEDGE_LEVELS = [0.90, 0.95, 0.96, 0.97, 0.98, 1.00]
 SPREAD_PCT, SPREAD_MIN = 0.04, 0.02
 COMM, PERP_FEE = 0.65, 0.00045

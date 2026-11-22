@@ -146,6 +146,12 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     from datetime import date as _date
     wd = _date.fromisoformat(r["expiry"]).weekday()
     gates.append(_gate("Friday weekly expiry (as in every PDF trade)", wd == 4, _date.fromisoformat(r["expiry"]).strftime("%A"), "PDF-OBS", hard=False))
+    from .synth_backtest import LAST as _BT
+    bt = ((_BT.get("summary") or {}).get("configs") or {}).get("A@0.95", {}).get("per_ticker", {}).get(r.get("symbol"))
+    if bt and r.get("direction") == "BULL":
+        gates.append(_gate("52-week model backtest positive for this ticker (bull form, touch exit)", bt["total"] > 0,
+                           f"{bt['trades']} weeks: total {_m(bt['total'])}, win rate {bt['win_rate']:.0%}, worst week {_m(bt['worst'])} "
+                           "(model-priced options on real prices — a warning, not proof)", "BACKTEST", hard=False))
     hard_fail = [g for g in gates if not g["pass"] and g["hard"]]
     only_timing = hard_fail and all(g["name"] == "Leg quotes are current" for g in hard_fail)
     decision = "TAKE TRADE" if not hard_fail else "NO TRADE"
@@ -232,7 +238,13 @@ def management_plan(r, min_t, limits=DEFAULT_LIMITS):
     deb_short = next(l["strike"] for l in r["legs"] if l["kind"] == deb_kind and l["qty"] < 0)
     cred_wing = next(l["strike"] for l in r["legs"] if l["kind"] != deb_kind and l["qty"] > 0)
     hold_days = PDF_OBS["fraction_of_dte_held"]["median"] * r["dte_days"]
+    deb_short_k = deb_short
+    cred_short = next(l["strike"] for l in r["legs"] if l["kind"] != deb_kind and l["qty"] < 0)
     return {
+        "target_exit": {"levels": {"upside": max(deb_short_k, cred_short), "downside": min(deb_short_k, cred_short)},
+                        "rule": f"Unwind everything when price touches a short strike ({min(deb_short_k, cred_short):g} or {max(deb_short_k, cred_short):g}) — "
+                                "the max-profit points. Backtest (14 tickers × 52 weeks, model-priced): ~3× the P&L of holding to expiry and half the worst loss.",
+                        "source": "USER+BACKTEST"},
         "take_profit": {"value": tp, "rule": "Close everything when combined executable P&L ≥ 23% of the smaller expiry target (PDF median realised; IQR 13–33%).", "source": "PDF-OBS"},
         "stop_loss": {"value": stop, "rule": "Close everything when combined executable P&L ≤ −min(2% of capital, 50% of the smaller expiry target).", "source": "RISK"},
         "invalidation": {"levels": {"debit_short_strike": deb_short, "credit_wing": cred_wing},
@@ -251,7 +263,10 @@ def manage(snapshot: dict, mark: dict, pdf_hedge_now: float | None, days_left: f
     pnl = mark["total_exec"]
     S = mark["spot"]
     inv = (m.get("invalidation") or {}).get("levels") or {}
-    if m.get("take_profit") and pnl >= m["take_profit"]["value"]:
+    te = (m.get("target_exit") or {}).get("levels")
+    if te and (S >= te["upside"] or S <= te["downside"]):
+        action, reasons = "EXIT", [f"Price {S:.2f} touched a short strike ({te['downside']:g} / {te['upside']:g}): unwind all legs and the futures (max-profit point)."]
+    elif m.get("take_profit") and pnl >= m["take_profit"]["value"]:
         action, reasons = "EXIT", [f"Take-profit reached: {_m(pnl)} ≥ {_m(m['take_profit']['value'])} (PDF-observed exit level)."]
     elif m.get("stop_loss") and pnl <= m["stop_loss"]["value"]:
         action, reasons = "EXIT", [f"Stop-loss hit: {_m(pnl)} ≤ {_m(m['stop_loss']['value'])}."]
