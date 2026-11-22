@@ -2,7 +2,7 @@
 from __future__ import annotations
 from datetime import date, datetime, timezone, timedelta
 from .config import settings
-from .providers import alphavantage as av, cboe, tradier, yahoo, perps, eulerpool
+from .providers import alphavantage as av, alpaca, cboe, tradier, yahoo, perps, eulerpool
 from .providers.base import ProviderError, NotEntitled, now_iso
 from .engine.risk import quote_issues
 from .engine import bs
@@ -23,6 +23,12 @@ async def options_all(symbol: str) -> dict:
                 if not av.enabled():
                     raise ProviderError("no API key")
                 c = await av.options_all(symbol)
+            elif name == "alpaca":
+                if not alpaca.enabled():
+                    raise ProviderError("no API key")
+                exps = await alpaca.expirations(symbol)
+                c = {"provider": alpaca.label(), "realtime": True, "expirations": exps, "lazy": "alpaca",
+                     "delay_minutes": 0, "fetched_at": now_iso(), "quotes": []}
             elif name == "cboe":
                 c = await cboe.options_all(symbol)
             elif name == "tradier":
@@ -93,7 +99,7 @@ async def expirations(symbol: str) -> dict:
 async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
     c = await options_all(symbol)
     if c.get("lazy"):
-        cc = await tradier.chain(symbol, expiry)
+        cc = await (alpaca if c["lazy"] == "alpaca" else tradier).chain(symbol, expiry)
         quotes = [dict(q) for q in cc["quotes"]]
     else:
         quotes = [dict(q) for q in c["quotes"] if q.get("expiry") == expiry]

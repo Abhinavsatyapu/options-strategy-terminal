@@ -103,3 +103,20 @@ def test_weekly_expiry_rule():
     assert weekly_default(e,date(2026,11,27))=="2026-12-04"   # Friday -> next Friday
     assert weekly_default(e,date(2026,11,21))=="2026-11-27"   # Saturday -> coming Friday
     assert weekly_default(["2026-04-02","2026-04-09"],date(2026,3,30))=="2026-04-02"  # Good Friday holiday -> Thursday
+
+
+def test_alpaca_chain_parser(monkeypatch):
+    import asyncio
+    from app.providers import alpaca
+    from app.config import settings
+    monkeypatch.setattr(settings, "alpaca_key", "k"); monkeypatch.setattr(settings, "alpaca_secret", "s")
+    async def fake_get(url, params):
+        if "contracts" in url:
+            return {"option_contracts": [{"symbol": "HOOD261127C00064000", "expiration_date": "2026-11-27", "open_interest": "120", "size": "100"}]}
+        return {"snapshots": {"HOOD261127C00064000": {"latestQuote": {"bp": 2.1, "ap": 2.3, "t": "2026-11-23T15:00:00Z"},
+                "latestTrade": {"p": 2.2}, "greeks": {"delta": 0.45, "gamma": 0.05, "theta": -0.1, "vega": 0.03}, "impliedVolatility": 0.85}}}
+    monkeypatch.setattr(alpaca, "_get", fake_get)
+    c = asyncio.run(alpaca.chain("HOOD", "2026-11-27"))
+    q = c["quotes"][0]
+    assert c["realtime"] and "indicative" in c["provider"]
+    assert (q["kind"], q["strike"], q["bid"], q["ask"], q["iv"], q["oi"], q["multiplier"]) == ("C", 64.0, 2.1, 2.3, 0.85, 120.0, 100)

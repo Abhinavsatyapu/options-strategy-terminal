@@ -107,7 +107,8 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     rt = r["data"]["chain_realtime"]
     dm = r["data"].get("chain_delay_minutes")
     gates.append(_gate("Realtime option feed", rt,
-                       "realtime" if rt else f"delayed{f' {dm} min' if dm else ''} ({r['data']['chain_provider']}): check each leg's bid/ask in your broker before placing",
+                       ("live, but indicative (derived from OPRA): confirm each leg's bid/ask in your broker before placing"
+                        if "indicative" in r["data"]["chain_provider"] else "realtime") if rt else f"delayed{f' {dm} min' if dm else ''} ({r['data']['chain_provider']}): check each leg's bid/ask in your broker before placing",
                        "RISK", hard=False))
     wide = []
     thin = []
