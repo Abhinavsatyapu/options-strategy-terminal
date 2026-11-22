@@ -115,7 +115,7 @@ async def health():
 @app.get("/api/status", dependencies=[Depends(auth)])
 async def status():
     return {"time": now_iso(), "configured": {
-        "alpaca": bool(settings.alpaca_key and settings.alpaca_secret), "alpaca_feed": settings.alpaca_feed,
+        "marketdata": bool(settings.marketdata_token), "alpaca": bool(settings.alpaca_key and settings.alpaca_secret), "alpaca_feed": settings.alpaca_feed,
         "alphavantage": bool(settings.alphavantage_key), "tradier": bool(settings.tradier_token), "eulerpool": bool(settings.eulerpool_key),
         "tradier_mode": "sandbox (delayed)" if settings.tradier_sandbox else "production",
         "options_provider_order": settings.options_providers, "database": settings.database_url.split(":")[0]},
@@ -123,6 +123,7 @@ async def status():
         "notes": {
             "alphavantage": "Realtime options require the 600 or 1200 requests/min premium plan; otherwise the API returns sample data, which this app detects and rejects.",
             "cboe": "Public Cboe delayed quotes (~15 min). Always labelled DELAYED.",
+            "marketdata": "Trader plan: real-time for non-professionals; free/Starter plans are delayed. Live/delayed is judged from each quote's timestamp.",
             "alpaca": "Free with an Alpaca paper account. 'indicative' feed is live but derived from OPRA (not exact exchange quotes); set ALPACA_OPTIONS_FEED=opra on a paid plan.",
             "tradier": "Real-time with a funded brokerage account token. Free sandbox token: options delayed 15 min, no Greeks (computed here and labelled).",
             "eulerpool": "Free key (100k requests/month). Options delay on the free plan is not documented, so it is labelled DELAYED.",

@@ -2,7 +2,7 @@
 from __future__ import annotations
 from datetime import date, datetime, timezone, timedelta
 from .config import settings
-from .providers import alphavantage as av, alpaca, cboe, tradier, yahoo, perps, eulerpool
+from .providers import alphavantage as av, alpaca, marketdata, cboe, tradier, yahoo, perps, eulerpool
 from .providers.base import ProviderError, NotEntitled, now_iso
 from .engine.risk import quote_issues
 from .engine import bs
@@ -23,6 +23,12 @@ async def options_all(symbol: str) -> dict:
                 if not av.enabled():
                     raise ProviderError("no API key")
                 c = await av.options_all(symbol)
+            elif name == "marketdata":
+                if not marketdata.enabled():
+                    raise ProviderError("no API key")
+                exps = await marketdata.expirations(symbol)
+                c = {"provider": marketdata.NAME, "realtime": True, "expirations": exps, "lazy": "marketdata",
+                     "delay_minutes": None, "fetched_at": now_iso(), "quotes": []}
             elif name == "alpaca":
                 if not alpaca.enabled():
                     raise ProviderError("no API key")
@@ -99,8 +105,9 @@ async def expirations(symbol: str) -> dict:
 async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
     c = await options_all(symbol)
     if c.get("lazy"):
-        cc = await (alpaca if c["lazy"] == "alpaca" else tradier).chain(symbol, expiry)
+        cc = await {"alpaca": alpaca, "marketdata": marketdata}.get(c["lazy"], tradier).chain(symbol, expiry)
         quotes = [dict(q) for q in cc["quotes"]]
+        c = {**c, **{k: cc[k] for k in ("provider", "realtime", "delay_minutes", "fetched_at") if k in cc}}
     else:
         quotes = [dict(q) for q in c["quotes"] if q.get("expiry") == expiry]
     exps = c.get("expirations") or sorted({q["expiry"] for q in c["quotes"]})

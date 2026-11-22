@@ -15,10 +15,12 @@ class Settings:
     alpaca_key: str = os.getenv("ALPACA_API_KEY_ID") or os.getenv("APCA_API_KEY_ID") or os.getenv("ALPACA_API_KEY") or ""
     alpaca_secret: str = os.getenv("ALPACA_API_SECRET_KEY") or os.getenv("APCA_API_SECRET_KEY") or os.getenv("ALPACA_SECRET_KEY") or ""
     alpaca_feed: str = (os.getenv("ALPACA_OPTIONS_FEED") or "indicative").lower()
+    marketdata_token: str = os.getenv("MARKETDATA_TOKEN") or os.getenv("MARKETDATA_API_KEY") or ""
+    marketdata_ttl: int = int(os.getenv("MARKETDATA_TTL", "15"))
     tradier_token: str = os.getenv("TRADIER_TOKEN", "")
     eulerpool_key: str = os.getenv("EULERPOOL_API_KEY", "")
     tradier_sandbox: bool = _b(os.getenv("TRADIER_SANDBOX"), False)
-    options_providers: list = field(default_factory=lambda: [x.strip() for x in os.getenv("OPTIONS_PROVIDERS", "alpaca,alphavantage,tradier,eulerpool,cboe").split(",") if x.strip()])
+    options_providers: list = field(default_factory=lambda: [x.strip() for x in os.getenv("OPTIONS_PROVIDERS", "marketdata,alpaca,alphavantage,tradier,eulerpool,cboe").split(",") if x.strip()])
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./osit.db")
     app_password: str = os.getenv("APP_PASSWORD", "")
     cors_origins: list = field(default_factory=lambda: [x.strip() for x in os.getenv("CORS_ORIGINS", "*").split(",")])
@@ -29,6 +31,6 @@ class Settings:
 
 
 settings = Settings()
-# Alpaca is live (Eulerpool/Tradier sandbox are not), so it goes first even if OPTIONS_PROVIDERS predates it.
-if "alpaca" not in settings.options_providers:
-    settings.options_providers.insert(0, "alpaca")
+for _p in ("alpaca", "marketdata"):  # live-capable feeds go first even if OPTIONS_PROVIDERS predates them
+    if _p not in settings.options_providers:
+        settings.options_providers.insert(0, _p)

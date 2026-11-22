@@ -15,6 +15,8 @@ services:
         value: 3.12.7
       - key: ALPHAVANTAGE_API_KEY
         sync: false
+      - key: MARKETDATA_TOKEN
+        sync: false
       - key: ALPACA_API_KEY_ID
         sync: false
       - key: ALPACA_API_SECRET_KEY
@@ -26,7 +28,7 @@ services:
       - key: EULERPOOL_API_KEY
         sync: false
       - key: OPTIONS_PROVIDERS
-        value: alpaca,alphavantage,tradier,eulerpool,cboe
+        value: marketdata,alpaca,alphavantage,tradier,eulerpool,cboe
       - key: APP_PASSWORD
         sync: false
       - key: SESSION_SECRET

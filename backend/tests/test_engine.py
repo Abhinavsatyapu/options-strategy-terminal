@@ -120,3 +120,21 @@ def test_alpaca_chain_parser(monkeypatch):
     q = c["quotes"][0]
     assert c["realtime"] and "indicative" in c["provider"]
     assert (q["kind"], q["strike"], q["bid"], q["ask"], q["iv"], q["oi"], q["multiplier"]) == ("C", 64.0, 2.1, 2.3, 0.85, 120.0, 100)
+
+
+def test_marketdata_parser_and_live_flag(monkeypatch):
+    import asyncio, time
+    from app.providers import marketdata as md
+    from app.config import settings
+    monkeypatch.setattr(settings, "marketdata_token", "t")
+    now = int(time.time())
+    async def fake_get(path, params=None):
+        return {"s": "ok", "optionSymbol": ["HOOD261127C00064000", "HOOD261127P00064000"], "side": ["call", "put"],
+                "strike": [64, 64], "updated": [now - 5, now - 3], "bid": [2.1, 4.0], "ask": [2.3, 4.4], "last": [2.2, 4.2],
+                "iv": [0.85, 0.9], "delta": [0.45, -0.55], "gamma": [0.05, 0.05], "theta": [-0.1, -0.1], "vega": [0.03, 0.03],
+                "openInterest": [120, 300], "volume": [10, 20]}
+    monkeypatch.setattr(md, "_get", fake_get)
+    c = asyncio.run(md.chain("HOOD", "2026-11-27"))
+    assert c["realtime"] and c["delay_minutes"] == 0
+    p = [q for q in c["quotes"] if q["kind"] == "P"][0]
+    assert (p["strike"], p["bid"], p["ask"], p["oi"], p["multiplier"]) == (64, 4.0, 4.4, 300, 100)
