@@ -149,7 +149,7 @@ OSIT.pages.compare = {
     if (!r || r.error) { el.innerHTML = needSelection(); return; }
     const c = r.comparison;
     el.innerHTML = `<section class="panel">${table([
-      { h: "", left: 1, f: x => `<strong>${esc(x.id)}</strong>${x.id === r.recommended ? ' <span class="tag conf">Recommended</span>' : ""}` },
+      { h: "", left: 1, f: x => `<strong>${x.id === r.recommended ? "★ " : ""}${esc(x.id)}</strong>${x.id === r.recommended ? ' <span class="tag conf">Adopted (best backtest)</span>' : x.backtest_note ? ' <span class="tag bad">Rejected by backtest</span>' : ""}` },
       { h: "Configuration", left: 1, k: "label" }, { h: "Legs", left: 1, f: x => `<span class="mut">${esc(x.legs.join("  "))}</span>` },
       { h: "Futures", f: x => qtyS(x.futures_qty) }, { h: "Net premium", f: x => signed(x.net_premium) }, { h: "Capital", f: x => money(x.capital_required) },
       { h: "Net Δ", f: x => fmt(x.greeks.delta, 1) }, { h: "Θ/day", f: x => signed(x.greeks.theta, 2) }, { h: "Vega", f: x => signed(x.greeks.vega, 2) },
@@ -157,6 +157,6 @@ OSIT.pages.compare = {
       { h: "Worst within ±2σ", f: x => signed(x.loss_within_2sigma) }, { h: "Max loss", f: x => x.max_loss == null ? '<span class="neg">Unbounded</span>' : signed(x.max_loss) },
       { h: "Max profit", f: x => x.max_profit == null ? "Unbounded" : signed(x.max_profit) }, { h: "Reward/risk", f: x => fmt(x.risk_reward) },
       { h: "Hedge efficiency", f: x => pct(x.hedge_efficiency, 0) }, { h: "Score", f: x => `<strong>${fmt(x.score, 2)}</strong>` }], c)}
-      <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. The recommendation is the highest score, not the highest projected profit.</p></section>`;
+      <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p>★ <strong>Adopted strategy:</strong> ${esc((c.find(x => x.id === r.recommended) || {}).adopted_note || "")} Chosen from the 52-week backtest (14 tickers): best risk-adjusted result inside the 95–98% hedge range. D2 earned more in a rising market but had the deepest single-week loss; C lost money in every run.</p></section>`;
   },
 };

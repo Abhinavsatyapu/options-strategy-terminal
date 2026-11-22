@@ -42,7 +42,7 @@ def score_unit(legs, S, T, p: Params, notional_hint=None):
         return None
     upT, dnT = options_pnl(legs, up_t, T, p), options_pnl(legs, dn_t, T, p)
     upE, dnE = options_pnl(legs, up_t, 0, p), options_pnl(legs, dn_t, 0, p)
-    F = PDF["hedge_balance_factor"]["value"] * (dnT - upT) / (up + dn)
+    F = p.hedge_factor * (dnT - upT) / (up + dn)
     eUE, eDE = upE + F * up, dnE - F * dn
     eUT, eDT = upT + F * up, dnT - F * dn
     worst = min(eUE, eDE)
@@ -198,7 +198,7 @@ def explain(cand, legs, hr, S, T, em, atm, n, p):
                                     f"chosen with the other strikes to keep net premium near zero."),
         "quantity": (f"{n} debit contract(s) and {2 * n} credit contracts: credit = 2× debit (PDF 70/78). n sized so futures notional ≈ "
                      f"capital ${p.capital:,.0f} / 0.88."),
-        "futures": (f"{hr['direction']} {abs(hr['qty']):g} sh-equivalent: 0.95 × (down-today − up-today)/(up+down) = "
+        "futures": (f"{hr['direction']} {abs(hr['qty']):g} sh-equivalent: {p.hedge_factor:.2f} × (down-today − up-today)/(up+down) = "
                     f"{hr['pdf_qty_raw']:.1f}, rounded toward zero. Delta-neutral alternative would be {hr['delta_neutral_qty']:.1f}."),
         "financing": (f"Credit spread pays {m['credit_finances_debit']:.0%} of the debit spread "
                       + ("(inside the PDF band 68–98%, median 82%)." if m.get("pdf_financing_ok") else "(OUTSIDE the PDF band 68–98% — no listed strikes fit).")),

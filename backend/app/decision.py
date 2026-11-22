@@ -147,7 +147,7 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     wd = _date.fromisoformat(r["expiry"]).weekday()
     gates.append(_gate("Friday weekly expiry (as in every PDF trade)", wd == 4, _date.fromisoformat(r["expiry"]).strftime("%A"), "PDF-OBS", hard=False))
     from .synth_backtest import LAST as _BT
-    bt = ((_BT.get("summary") or {}).get("configs") or {}).get("A@0.95", {}).get("per_ticker", {}).get(r.get("symbol"))
+    bt = ((_BT.get("summary") or {}).get("configs") or {}).get("A@0.96", {}).get("per_ticker", {}).get(r.get("symbol"))
     if bt and r.get("direction") == "BULL":
         gates.append(_gate("52-week model backtest positive for this ticker (bull form, touch exit)", bt["total"] > 0,
                            f"{bt['trades']} weeks: total {_m(bt['total'])}, win rate {bt['win_rate']:.0%}, worst week {_m(bt['worst'])} "

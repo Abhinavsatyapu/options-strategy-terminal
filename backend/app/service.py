@@ -17,6 +17,8 @@ from . import decision as D
 ET = ZoneInfo("America/New_York")
 import json as _json
 from pathlib import Path as _Path
+# Adopted from the 52-week model backtest (user-approved 2026-11-22): best risk-adjusted inside the 95–98% range.
+ADOPTED = {"hedge_factor": 0.96, "variant": "A", "exit": "unwind at short-strike touch"}
 PROFILES = _json.loads((_Path(__file__).parent / "data" / "ticker_profiles.json").read_text())
 
 
@@ -64,7 +66,8 @@ def _params(opts: dict, S: float, symbol: str | None = None) -> Params:
                   commission_per_contract=float(opts.get("commission", 0.65)),
                   perp_fee_rate=float(opts.get("perp_fee_rate", 0.00045)),
                   mm_reserve=float(mm) if mm not in (None, "") else default_mm_reserve(S),
-                  futures_leverage=float(opts.get("futures_leverage", 5)))
+                  futures_leverage=float(opts.get("futures_leverage", 5)),
+                  hedge_factor=float(opts.get("hedge_factor") or ADOPTED["hedge_factor"]))
 
 
 def _window_loss(ev, S, em, k=2.0):
@@ -215,7 +218,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     for c in comps:
         if c["id"] == "C":
             c["backtest_note"] = "Rejected by backtest: credit 1.5× debit lost money in every run (14 tickers × 52 weeks)."
-    rec = max([c for c in comps if c["id"] != "C"] or comps, key=lambda c: c["score"])
+    rec = next(c for c in comps if c["id"] == "A")  # adopted from backtest: A (best risk-adjusted), not the ex-ante score
+    rec["adopted_note"] = f"Adopted from the 52-week backtest: variant A, hedge {p.hedge_factor:.0%}, unwind at short-strike touch."
     trend = ana["trend"]["label"]
     risks = [
         f"Beyond ${max(l.strike for l in legs if l.kind == 'C'):g} (upside) or below ${min(l.strike for l in legs if l.kind == 'P'):g} (downside) the futures leg is no longer offset by option payoff."

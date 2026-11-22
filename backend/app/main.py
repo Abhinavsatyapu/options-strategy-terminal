@@ -93,8 +93,10 @@ async def _model_backtest_boot():
             log.info("BTTICK %s %s %s", mode, sym, json.dumps(line))
         best = s["ranking"][0]
         for sym, tr in r["trades"].items():
-            rows = [[t["date"], t.get("dir"), t["S0"], t["iv"], t.get("strikes"), t["res"].get(best, {}).get("fut"), t["res"].get(best, {}).get("pnl"),
-                     t["res"].get(best, {}).get("exit"), t["res"].get("A@0.95", {}).get("pnl")] for t in tr if "res" in t]
+            g = lambda t, k, f: (t["res"].get(k) or {}).get(f)
+            rows = [[t["date"], t["expiry"], t["S0"], t["iv"], t.get("strikes"), g(t, "A@0.96", "fut"), g(t, "A@0.96", "pnl"),
+                     g(t, "A@0.96", "exit"), g(t, "A@0.96", "hold"), g(t, "A@0.95", "pnl"), g(t, "D2", "pnl"), g(t, "A@0.96", "margin")]
+                    for t in tr if "res" in t]
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))
     except Exception as e:  # noqa: BLE001

@@ -23,7 +23,7 @@ def pdf_balance_qty(legs: list[Leg], S: float, up_t: float, dn_t: float, T: floa
     upT, dnT = options_pnl(legs, up_t, T, p), options_pnl(legs, dn_t, T, p)
     raw = (dnT - upT) / (up + dn) if (up + dn) > 0 else 0.0
     return {"up_distance": up, "down_distance": dn, "up_option_today": upT, "down_option_today": dnT,
-            "balance_qty": raw, "factor": PDF["hedge_balance_factor"]["value"], "pdf_qty": raw * PDF["hedge_balance_factor"]["value"]}
+            "balance_qty": raw, "factor": p.hedge_factor, "pdf_qty": raw * p.hedge_factor}
 
 
 def hedge_report(legs: list[Leg], S: float, T: float, p: Params, up_t: float, dn_t: float,
@@ -49,7 +49,7 @@ def hedge_report(legs: list[Leg], S: float, T: float, p: Params, up_t: float, dn
     bal = pdf_balance_qty(legs, S, up_t, dn_t, T, p)
     delta_neutral = -total_delta
     steps.append({"step": 4, "title": "Required futures quantity",
-                  "pdf_rule": {"formula": "0.95 × (DownOptionPnL_today − UpOptionPnL_today) / (UpDistance + DownDistance)",
+                  "pdf_rule": {"formula": f"{p.hedge_factor:.2f} × (DownOptionPnL_today − UpOptionPnL_today) / (UpDistance + DownDistance)",
                                "inputs": bal, "value": bal["pdf_qty"]},
                   "delta_neutral": {"formula": "−(total options delta)", "value": delta_neutral},
                   "selected": method})

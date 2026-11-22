@@ -48,6 +48,7 @@ class Params:
     mm_reserve: float = -50.0           # PDF "TOTAL MM LOSS" (negative)
     futures_leverage: float = 5.0
     capital: float = 15000.0
+    hedge_factor: float = 0.95          # PDF value; the live generator uses the backtest-adopted value (service.ADOPTED)
 
 
 def option_value(leg: Leg, S: float, T: float, r: float, q: float) -> float:

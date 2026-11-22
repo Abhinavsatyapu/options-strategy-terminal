@@ -204,7 +204,7 @@ function renderReport() {
     { h: "Combined today", f: x => signed(x.total_today) }, { h: "Options at expiry", f: x => signed(x.options_expiry) }, { h: "Combined at expiry", f: x => signed(x.total_expiry) }], ev.scenarios)}</section>
   ${ordersBlock(r)}
   <section class="panel" style="margin-top:14px"><h3>H. Reasoning</h3>
-    <p><strong>${esc(r.recommendation.suggested)}</strong> scores best on the transparent comparison (<a href="#compare">see configurations A–D</a>).</p>
+    <p>★ <strong>${esc(r.recommendation.suggested)}</strong> — adopted from the backtest: variant A, hedge ${pct(r.params && r.params.hedge_factor, 0)}, unwind at the short strikes (<a href="#compare">see configurations A–D</a>).</p>
     <div class="grid g2"><div><h3>Main risks</h3><ul class="why">${r.recommendation.risks.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
     <div><h3>Invalidates the strategy</h3><ul class="why">${r.recommendation.invalidation.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
     <h3 style="margin-top:12px">Checks</h3>${checksList(r.checks)}
@@ -331,7 +331,7 @@ function decisionBlock(r) {
   const d = r.decision; if (!d) return "";
   const take = d.decision === "TAKE TRADE";
   return `<section class="panel decision ${take ? "take" : "skip"}"><div class="row" style="justify-content:space-between">
-    <div><h3>A. Market view and decision</h3><p class="verdict">${take ? "Take trade" : "No trade"}</p><p>${esc(d.summary)}</p></div>
+    <div><h3>A. Market view and decision <span class="tag conf">★ Backtest-adopted: A · ${pct(r.params && r.params.hedge_factor, 0)} hedge · unwind at short strikes</span></h3><p class="verdict">${take ? "Take trade" : "No trade"}</p><p>${esc(d.summary)}</p></div>
     <div class="mut">${esc(r.symbol)} ${esc(r.expiry)}, underlying ${fmt(r.data && r.data.chain_spot)}, ${r.market ? esc(r.market.trend.label.toLowerCase()) + ", ATM IV " + pct(r.market.atm_iv) + ", HV20 " + pct(r.market.hv20) : ""}</div></div>
     ${r.expiry_suggestion ? `<p class="row"><span>This expiry can't collect time decay the way your sheet's trades do. <strong>${esc(r.expiry_suggestion.expiry)}</strong> can (${esc(r.expiry_suggestion.legs.join("  "))}).</span>
       <button class="primary" onclick="OSIT.useExpiry('${esc(r.expiry_suggestion.expiry)}')">Use ${esc(r.expiry_suggestion.expiry)}</button></p>` : ""}
