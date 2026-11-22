@@ -47,7 +47,7 @@ async def _ivrv(sym, bars):
     return 1.15, None, None
 
 
-async def run_model_backtest(tickers=BT_TICKERS, weeks=52):
+async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull"):
     from . import synth_backtest as SB
     from .providers import yahoo
     import logging, time as _t
@@ -58,14 +58,15 @@ async def run_model_backtest(tickers=BT_TICKERS, weeks=52):
         try:
             bars = await asyncio.wait_for(yahoo.daily(sym, "2y"), 40)
             r, iv, rv = await asyncio.wait_for(_ivrv(sym, bars), 40)
-            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks)
+            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks, None, mode)
             log.info("BTPROG %s bars=%d ivrv=%.2f trades=%d secs=%.1f", sym, len(bars), r, len(per[sym]), _t.time() - t0)
             meta[sym] = {"ivrv": round(r, 2), "iv_now": iv, "rv_now": rv, "bars": len(bars), "from": bars[0]["date"], "to": bars[-1]["date"]}
         except Exception as e:  # noqa: BLE001
             meta[sym] = {"error": (str(e) or type(e).__name__)[:120]}
             log.info("BTPROG %s error %s", sym, meta[sym]["error"])
     summ = SB.summarise(per)
-    MODEL_BT.update({"at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
+    MODEL_BT.setdefault("modes", {})[mode] = {"summary": summ, "meta": meta}
+    MODEL_BT.update({"mode": mode, "at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
                      "method": SB.__doc__})
     return MODEL_BT
 
@@ -76,19 +77,21 @@ async def _model_backtest_boot():
     await asyncio.sleep(20)
     log.info("BTSTART model backtest")
     try:
-        r = await run_model_backtest()
+        mode = "trend"
+        r = await run_model_backtest(mode=mode)
         s = r["summary"]
         log.info("BTMETA %s", json.dumps(r["meta"]))
         log.info("BTRANK %s", json.dumps(s["ranking"]))
         for k in s["ranking"]:
             o = dict(s["configs"][k]["overall"])
-            log.info("BTCFG %s %s", k, json.dumps(o))
+            o.pop("hold_to_expiry", None)
+            log.info("BTCFG %s %s %s", mode, k, json.dumps(o))
         for sym in r["trades"]:
             line = {k: (lambda v: v and [v["total"], v["win_rate"], v["sharpe"], v["worst"]])(s["configs"][k]["per_ticker"].get(sym)) for k in s["ranking"]}
-            log.info("BTTICK %s %s", sym, json.dumps(line))
+            log.info("BTTICK %s %s %s", mode, sym, json.dumps(line))
         best = s["ranking"][0]
         for sym, tr in r["trades"].items():
-            rows = [[t["date"], t["S0"], t["iv"], t.get("strikes"), t["res"].get(best, {}).get("fut"), t["res"].get(best, {}).get("pnl"),
+            rows = [[t["date"], t.get("dir"), t["S0"], t["iv"], t.get("strikes"), t["res"].get(best, {}).get("fut"), t["res"].get(best, {}).get("pnl"),
                      t["res"].get(best, {}).get("exit"), t["res"].get("A@0.95", {}).get("pnl")] for t in tr if "res" in t]
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))

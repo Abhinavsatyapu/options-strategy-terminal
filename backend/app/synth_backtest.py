@@ -152,27 +152,35 @@ def _margin(legs, fq, S, p):
         return None
 
 
-def build_configs(S, T, iv, p, ref):
+def build_configs(S, T, iv, p, ref, direction="BULL"):
     """Return {config_id: (legs, direction)} for A, B, C (strikes) using the live generator on a model chain."""
     qs = synth_chain(S, iv, T)
     em_frac = iv * math.sqrt(T)
     rm = ref["metrics"]
     win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
            "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
-    cands, err = S_.enumerate_candidates(qs, S, T, p, "BULL", sigma_range=PDF["target_sigma_range"]["value"], bands=win, ref=ref)
+    cands, err = S_.enumerate_candidates(qs, S, T, p, direction, sigma_range=PDF["target_sigma_range"]["value"], bands=win, ref=ref)
     if not cands:
         return None, err
     best = cands[0]
-    out = {"A": (_resize(best["legs"], 3, 6, "BULL"), best)}
+    out = {"A": (_resize(best["legs"], 3, 6, direction), best)}
     keyA = {(l.kind, l.strike) for l in best["legs"]}
     alt = next((c for c in cands[1:] if len({(l.kind, l.strike) for l in c["legs"]} ^ keyA) >= 4), None)
     if alt:
-        out["B"] = (_resize(alt["legs"], 3, 6, "BULL"), alt)
-    out["C"] = (_resize(best["legs"], 4, 6, "BULL"), best)
+        out["B"] = (_resize(alt["legs"], 3, 6, direction), alt)
+    out["C"] = (_resize(best["legs"], 4, 6, direction), best)
     return out, None
 
 
-def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None):
+def _direction(mode, closes, ref):
+    if mode == "trend":  # SMA20 vs SMA50 at entry
+        if len(closes) < 50:
+            return "BULL"
+        return "BULL" if sum(closes[-20:]) / 20 >= sum(closes[-50:]) / 50 else "BEAR"
+    return "BULL"
+
+
+def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull"):
     p = Params(r=0.04, capital=capital or 15000)
     ref = pdf_profile.reference(symbol)
     wk = _weeks(bars)
@@ -188,11 +196,12 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None):
         iv = max(0.15, min(3.0, rv * ivrv))
         exp = date.fromisoformat(bars[b_]["date"])
         T = ((exp - date.fromisoformat(bars[a]["date"])).days) / 365
-        cfg, err = build_configs(S0, T, iv, p, ref)
+        dirn = _direction(mode, closes[: a + 1], ref)
+        cfg, err = build_configs(S0, T, iv, p, ref, dirn)
         if not cfg:
             trades.append({"date": bars[a]["date"], "skipped": err})
             continue
-        row = {"date": bars[a]["date"], "expiry": bars[b_]["date"], "S0": round(S0, 2), "iv": round(iv, 3), "res": {}}
+        row = {"dir": dirn, "date": bars[a]["date"], "expiry": bars[b_]["date"], "S0": round(S0, 2), "iv": round(iv, 3), "res": {}}
         A = cfg["A"][0]
         row["strikes"] = " / ".join(f"{'+' if l.qty > 0 else '-'}{abs(l.qty) / 100:g} {l.strike:g}{l.kind}" for l in A)
         for cid, (legs, cand) in cfg.items():
