@@ -24,6 +24,70 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 async def _startup():
     db.init()
     asyncio.create_task(_selftest())
+    asyncio.create_task(_model_backtest_boot())
+
+
+BT_TICKERS = ("HOOD", "NBIS", "CRCL", "PLTR", "BE", "MSTR", "AMD", "INTC", "CRWV", "AAPL", "NVDA", "TSLA", "META", "COIN")
+MODEL_BT: dict = {}
+
+
+async def _ivrv(sym, bars):
+    """Today's real ATM IV / 20-day realised vol, from the live/EOD chain. Used to scale historical realised vol."""
+    from .engine.analytics import hist_vol, atm_iv
+    try:
+        ex = await market.expirations(sym)
+        e = ex["default"]
+        rv = hist_vol([b["close"] for b in bars], 20)
+        ch = await market.chain(sym, e, bars[-1]["close"], service.years_to_expiry(e))
+        iv = atm_iv(ch["quotes"], bars[-1]["close"])
+        if iv and rv:
+            return max(0.8, min(2.0, iv / rv)), round(iv, 3), round(rv, 3)
+    except Exception:  # noqa: BLE001
+        pass
+    return 1.15, None, None
+
+
+async def run_model_backtest(tickers=BT_TICKERS, weeks=52):
+    from . import synth_backtest as SB
+    from .providers import yahoo
+    per, meta = {}, {}
+    for sym in tickers:
+        try:
+            bars = await yahoo.daily(sym, "2y")
+            r, iv, rv = await _ivrv(sym, bars)
+            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks)
+            meta[sym] = {"ivrv": round(r, 2), "iv_now": iv, "rv_now": rv, "bars": len(bars), "from": bars[0]["date"], "to": bars[-1]["date"]}
+        except Exception as e:  # noqa: BLE001
+            meta[sym] = {"error": str(e)[:120]}
+    summ = SB.summarise(per)
+    MODEL_BT.update({"at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
+                     "method": SB.__doc__})
+    return MODEL_BT
+
+
+async def _model_backtest_boot():
+    import json, logging
+    log = logging.getLogger("uvicorn.error")
+    await asyncio.sleep(20)
+    try:
+        r = await run_model_backtest()
+        s = r["summary"]
+        log.info("BTMETA %s", json.dumps(r["meta"]))
+        log.info("BTRANK %s", json.dumps(s["ranking"]))
+        for k in s["ranking"]:
+            o = dict(s["configs"][k]["overall"])
+            log.info("BTCFG %s %s", k, json.dumps(o))
+        for sym in r["trades"]:
+            line = {k: (lambda v: v and [v["total"], v["win_rate"], v["sharpe"], v["worst"]])(s["configs"][k]["per_ticker"].get(sym)) for k in s["ranking"]}
+            log.info("BTTICK %s %s", sym, json.dumps(line))
+        best = s["ranking"][0]
+        for sym, tr in r["trades"].items():
+            rows = [[t["date"], t["S0"], t["iv"], t.get("strikes"), t["res"].get(best, {}).get("fut"), t["res"].get(best, {}).get("pnl"),
+                     t["res"].get(best, {}).get("exit"), t["res"].get("A@0.95", {}).get("pnl")] for t in tr if "res" in t]
+            for i in range(0, len(rows), 26):
+                log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))
+    except Exception as e:  # noqa: BLE001
+        log.info("BTERROR %s %s", e, traceback.format_exc()[-800:])
 
 
 async def _selftest(symbols=("HOOD", "AAPL")):
@@ -248,6 +312,14 @@ async def pdf_rulebook():
 @app.get("/api/pdf/summary", dependencies=[Depends(auth)])
 async def pdf_summary():
     return {**pdf_replay.summary(), "rules": PDF}
+
+
+@app.get("/api/backtest/model", dependencies=[Depends(auth)])
+async def model_backtest(refresh: bool = False, tickers: str | None = None, weeks: int = 52):
+    if refresh or not MODEL_BT:
+        t = tuple(x.strip().upper() for x in tickers.split(",")) if tickers else BT_TICKERS
+        await run_model_backtest(t, weeks)
+    return service._clean({k: v for k, v in MODEL_BT.items()})
 
 
 @app.post("/api/backtest", dependencies=[Depends(auth)])

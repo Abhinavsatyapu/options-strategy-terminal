@@ -1,0 +1,276 @@
+"""Model-priced backtest of the PDF four-leg strategy on real historical stock prices.
+
+Why "model-priced": no free source of historical US option quotes exists. Underlying prices (open/high/low/close)
+are REAL daily bars. Option prices are Black-Scholes with
+  IV = 20-day realised vol x the ticker's live IV/RV ratio (measured once from today's real chain),
+  a mild volatility smile, and a bid/ask spread of max($0.02, 4% of price) crossed on every entry and exit.
+So the backtest measures the STRATEGY LOGIC (strike choice, sizing, hedge ratio, exit rule) on real price paths,
+not real fills. Results are labelled that way everywhere.
+
+Rules tested (per the user's spec):
+  entry   last trading day of each week, at the close; expiry = last trading day of the following week (1-week)
+  size    calls 3 lots (debit spread) / puts 6 lots (credit spread) -> bull form; C uses 4 / 6 (1.5x)
+  hedge   futures short; PDF qty = h x (down-today - up-today)/(up+down), h in HEDGE_LEVELS
+  exit    unwind everything when price touches the short call (upside target) or short put (downside target);
+          a gap through the strike exits at the open; otherwise settle at the expiry close.
+  costs   $0.65/contract per side, 0.045% perp fee per side, half-spread per leg per side. Funding/MM grid ignored.
+"""
+from __future__ import annotations
+import math
+import statistics as st
+from dataclasses import replace
+from datetime import date
+from .engine import strategy as S_, bs
+from .engine.portfolio import Params, Leg
+from .engine.analytics import hist_vol
+from .engine.pdf_rules import PDF
+from . import pdf_profile
+
+HEDGE_LEVELS = [0.90, 0.95, 0.96, 0.97, 0.98, 1.00]
+SPREAD_PCT, SPREAD_MIN = 0.04, 0.02
+COMM, PERP_FEE = 0.65, 0.00045
+
+
+def _step(S):
+    return 0.5 if S < 25 else 1.0 if S < 100 else 2.5 if S < 250 else 5.0
+
+
+def _vol(iv, k, S):
+    return iv * (1 + 0.15 * abs(math.log(k / S)) * 5)
+
+
+def synth_chain(S, iv, T):
+    st_ = _step(S)
+    qs, k = [], math.floor(S * 0.6 / st_) * st_
+    while k <= S * 1.4:
+        if k > 0:
+            v = _vol(iv, k, S)
+            for kind in "CP":
+                m = bs.price(kind, S, k, T, v)
+                if m < 0.02:
+                    continue
+                sp = max(SPREAD_MIN, m * SPREAD_PCT)
+                qs.append({"kind": kind, "strike": round(k, 2), "bid": m - sp / 2, "ask": m + sp / 2, "mid": m, "iv": v,
+                           "oi": 500, "multiplier": 100, "contract": f"{kind}{k:g}", "usable": True})
+        k += st_
+    return qs
+
+
+def _val(legs, S, T, iv0, S0, side):
+    """Liquidation value of legs at S with T left; side=+1 pays the half-spread (we cross on exit)."""
+    tot = 0.0
+    for l in legs:
+        v = _vol(iv0, l.strike, S0)
+        m = bs.price(l.kind, S, l.strike, T, v) if T > 1e-6 else bs.intrinsic(l.kind, S, l.strike)
+        hs = 0.0 if T <= 1e-6 else max(SPREAD_MIN, m * SPREAD_PCT) / 2
+        px = m - hs if l.qty > 0 else m + hs  # sell longs at bid, buy back shorts at ask
+        tot += l.qty * px
+    return tot
+
+
+def _entry_cost(legs):
+    return sum(l.qty * (l.ask if l.qty > 0 else l.bid) for l in legs)  # cross the spread
+
+
+def _resize(legs, deb_lots, cred_lots, direction):
+    out = []
+    for l in legs:
+        is_debit = (l.kind == "C") == (direction == "BULL")
+        lots = deb_lots if is_debit else cred_lots
+        out.append(replace(l, qty=math.copysign(lots * 100, l.qty)))
+    return out
+
+
+def _hedge_qty(legs, S, T, p, h):
+    sc = next(l for l in legs if l.kind == "C" and l.qty < 0).strike
+    sp = next(l for l in legs if l.kind == "P" and l.qty < 0).strike
+    from .engine.portfolio import options_pnl
+    upT, dnT = options_pnl(legs, sc, T, p), options_pnl(legs, sp, T, p)
+    raw = h * (dnT - upT) / ((sc - S) + (S - sp))
+    step = 5 if abs(raw) >= 20 else 1
+    return math.copysign(math.floor(abs(raw) / step + 1e-9) * step, raw), upT, dnT
+
+
+def _delta_qty(legs, S, T, p):
+    d = sum(l.qty * bs.greeks(l.kind, S, l.strike, T, l.iv or 0, p.r, p.q)["delta"] for l in legs)
+    raw = -d
+    step = 5 if abs(raw) >= 20 else 1
+    return math.copysign(math.floor(abs(raw) / step + 1e-9) * step, raw)
+
+
+def _weeks(bars):
+    """Index of the last bar of each ISO week."""
+    out = []
+    for i, b in enumerate(bars):
+        y, w, _ = date.fromisoformat(b["date"]).isocalendar()
+        nxt = bars[i + 1]["date"] if i + 1 < len(bars) else None
+        if nxt is None or date.fromisoformat(nxt).isocalendar()[:2] != (y, w):
+            out.append(i)
+    return out
+
+
+def _simulate(legs, fq, bars, i0, i1, S0, iv0, p, exit_rule=True):
+    """Walk days i0+1..i1. Returns (pnl, exit_reason, exit_day, exit_price)."""
+    exp = date.fromisoformat(bars[i1]["date"])
+    entry_prem = _entry_cost(legs)
+    n_contracts = sum(abs(l.qty) / 100 for l in legs)
+    costs = n_contracts * COMM * 2 + abs(fq) * S0 * PERP_FEE
+    kc = next(l for l in legs if l.kind == "C" and l.qty < 0).strike
+    kp = next(l for l in legs if l.kind == "P" and l.qty < 0).strike
+    for i in range(i0 + 1, i1 + 1):
+        b = bars[i]
+        days_left = (exp - date.fromisoformat(b["date"])).days
+        hit = None
+        if exit_rule:
+            if b["open"] >= kc:
+                hit = ("gap above short call", b["open"], 0.75)
+            elif b["open"] <= kp:
+                hit = ("gap below short put", b["open"], 0.75)
+            elif b["high"] >= kc and b["low"] <= kp:  # both in one day: assume the one nearer the open came first
+                hit = ("short call touched", kc, 0.5) if kc - b["open"] <= b["open"] - kp else ("short put touched", kp, 0.5)
+            elif b["high"] >= kc:
+                hit = ("short call touched", kc, 0.5)
+            elif b["low"] <= kp:
+                hit = ("short put touched", kp, 0.5)
+        if hit:
+            reason, Sx, frac = hit
+            T = (days_left + frac * 0.27) / 365  # 0.27 day = 6.5h session
+            val = _val(legs, Sx, T, iv0, S0, +1)
+            fut = fq * (Sx - S0) - abs(fq) * Sx * PERP_FEE
+            return val - entry_prem + fut - costs, reason, b["date"], Sx
+    Sx = bars[i1]["close"]
+    val = sum(l.qty * bs.intrinsic(l.kind, Sx, l.strike) for l in legs)
+    fut = fq * (Sx - S0) - abs(fq) * Sx * PERP_FEE
+    return val - entry_prem + fut - costs, "held to expiry", bars[i1]["date"], Sx
+
+
+def _margin(legs, fq, S, p):
+    from .engine.portfolio import margin_estimate, Hedge
+    try:
+        return round(margin_estimate(legs, Hedge(qty=fq, entry=S), p)["total"])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def build_configs(S, T, iv, p, ref):
+    """Return {config_id: (legs, direction)} for A, B, C (strikes) using the live generator on a model chain."""
+    qs = synth_chain(S, iv, T)
+    em_frac = iv * math.sqrt(T)
+    rm = ref["metrics"]
+    win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
+           "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
+    cands, err = S_.enumerate_candidates(qs, S, T, p, "BULL", sigma_range=PDF["target_sigma_range"]["value"], bands=win, ref=ref)
+    if not cands:
+        return None, err
+    best = cands[0]
+    out = {"A": (_resize(best["legs"], 3, 6, "BULL"), best)}
+    keyA = {(l.kind, l.strike) for l in best["legs"]}
+    alt = next((c for c in cands[1:] if len({(l.kind, l.strike) for l in c["legs"]} ^ keyA) >= 4), None)
+    if alt:
+        out["B"] = (_resize(alt["legs"], 3, 6, "BULL"), alt)
+    out["C"] = (_resize(best["legs"], 4, 6, "BULL"), best)
+    return out, None
+
+
+def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None):
+    p = Params(r=0.04, capital=capital or 15000)
+    ref = pdf_profile.reference(symbol)
+    wk = _weeks(bars)
+    if weeks:
+        wk = wk[-(weeks + 1):]
+    trades = []
+    closes = [b["close"] for b in bars]
+    for a, b_ in zip(wk[:-1], wk[1:]):
+        rv = hist_vol(closes[: a + 1], 20)
+        if not rv:
+            continue
+        S0 = bars[a]["close"]
+        iv = max(0.15, min(3.0, rv * ivrv))
+        exp = date.fromisoformat(bars[b_]["date"])
+        T = ((exp - date.fromisoformat(bars[a]["date"])).days) / 365
+        cfg, err = build_configs(S0, T, iv, p, ref)
+        if not cfg:
+            trades.append({"date": bars[a]["date"], "skipped": err})
+            continue
+        row = {"date": bars[a]["date"], "expiry": bars[b_]["date"], "S0": round(S0, 2), "iv": round(iv, 3), "res": {}}
+        A = cfg["A"][0]
+        row["strikes"] = " / ".join(f"{'+' if l.qty > 0 else '-'}{abs(l.qty) / 100:g} {l.strike:g}{l.kind}" for l in A)
+        for cid, (legs, cand) in cfg.items():
+            levels = HEDGE_LEVELS if cid in ("A", "B", "C") else [None]
+            for h in levels:
+                fq, upT, dnT = _hedge_qty(legs, S0, T, p, h)
+                pnl, why, xd, xs = _simulate(legs, fq, bars, a, b_, S0, iv, p)
+                hold, _, _, _ = _simulate(legs, fq, bars, a, b_, S0, iv, p, exit_rule=False)
+                pred = (upT + fq * (next(l for l in legs if l.kind == 'C' and l.qty < 0).strike - S0),
+                        dnT + fq * (next(l for l in legs if l.kind == 'P' and l.qty < 0).strike - S0))
+                row["res"][f"{cid}@{h:.2f}"] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq,
+                                               "pred_up": round(pred[0]), "pred_dn": round(pred[1]),
+                                               "margin": _margin(legs, fq, S0, p)}
+        # D1 delta-neutral and D2 0.75x PDF on A's legs
+        fqA, _, _ = _hedge_qty(A, S0, T, p, 0.95)
+        for cid, fq in (("D1", _delta_qty(A, S0, T, p)), ("D2", math.copysign(math.floor(abs(fqA * 0.75) / 5) * 5, fqA))):
+            pnl, why, _, _ = _simulate(A, fq, bars, a, b_, S0, iv, p)
+            hold, _, _, _ = _simulate(A, fq, bars, a, b_, S0, iv, p, exit_rule=False)
+            row["res"][cid] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq, "margin": _margin(A, fq, S0, p)}
+        trades.append(row)
+    return trades
+
+
+def stats(pnls, margins=None):
+    pnls = [x for x in pnls if x is not None]
+    if not pnls:
+        return None
+    wins = [x for x in pnls if x > 0]
+    losses = [x for x in pnls if x <= 0]
+    eq, peak, dd = 0, 0, 0
+    for x in pnls:
+        eq += x
+        peak = max(peak, eq)
+        dd = min(dd, eq - peak)
+    sd = st.pstdev(pnls) if len(pnls) > 1 else 0
+    sharpe = (st.mean(pnls) / sd * math.sqrt(52)) if sd > 0 else None
+    avg_margin = st.mean([m for m in (margins or []) if m]) if margins and any(margins) else None
+    return {"trades": len(pnls), "total": round(sum(pnls)), "avg": round(st.mean(pnls)), "win_rate": round(len(wins) / len(pnls), 3),
+            "avg_win": round(st.mean(wins)) if wins else 0, "avg_loss": round(st.mean(losses)) if losses else 0,
+            "worst": round(min(pnls)), "best": round(max(pnls)), "max_drawdown": round(dd),
+            "profit_factor": round(sum(wins) / -sum(losses), 2) if losses and sum(losses) < 0 else None,
+            "sharpe": round(sharpe, 2) if sharpe is not None else None,
+            "avg_margin": round(avg_margin) if avg_margin else None,
+            "return_on_margin_per_week": round(st.mean(pnls) / avg_margin, 4) if avg_margin else None}
+
+
+def summarise(per_ticker: dict):
+    """per_ticker: {sym: trades}. Returns config ranking overall and per ticker."""
+    keys = sorted({k for t in per_ticker.values() for r in t if "res" in r for k in r["res"]})
+    by_cfg = {}
+    for k in keys:
+        allp, allm, holds, exits, err = [], [], [], {}, []
+        tick = {}
+        for sym, tr in per_ticker.items():
+            ps = [r["res"][k]["pnl"] for r in tr if "res" in r and k in r["res"]]
+            ms = [r["res"][k]["margin"] for r in tr if "res" in r and k in r["res"]]
+            tick[sym] = stats(ps, ms)
+            allp += ps
+            allm += ms
+            holds += [r["res"][k]["hold"] for r in tr if "res" in r and k in r["res"]]
+            for r in tr:
+                if "res" in r and k in r["res"]:
+                    e = r["res"][k]["exit"]
+                    exits[e] = exits.get(e, 0) + 1
+                    x = r["res"][k]
+                    if "pred_up" in x and x["exit"] in ("short call touched", "short put touched"):
+                        pred = x["pred_up"] if "call" in x["exit"] else x["pred_dn"]
+                        err.append(x["pnl"] - pred)
+        s = stats(allp, allm)
+        if s:
+            s["hold_to_expiry"] = stats(holds)
+            s["exits"] = exits
+            s["prediction_error_at_target"] = {"n": len(err), "mean": round(st.mean(err)) if err else None,
+                                               "median_abs": round(st.median([abs(e) for e in err])) if err else None}
+            s["tickers_profitable"] = sum(1 for v in tick.values() if v and v["total"] > 0)
+            s["tickers"] = len([v for v in tick.values() if v])
+            by_cfg[k] = {"overall": s, "per_ticker": tick}
+    # rank: risk-adjusted first (Sharpe), then breadth (tickers profitable), then total
+    rank = sorted(by_cfg, key=lambda k: (-(by_cfg[k]["overall"]["sharpe"] or -9), -by_cfg[k]["overall"]["tickers_profitable"],
+                                         -by_cfg[k]["overall"]["total"]))
+    return {"ranking": rank, "configs": by_cfg}

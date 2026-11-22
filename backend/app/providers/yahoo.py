@@ -20,8 +20,8 @@ async def _chart(symbol, rng="9mo"):
     return await CACHE.get(("y", symbol, rng), 300, fetch)
 
 
-async def daily(symbol):
-    res = await _chart(symbol)
+async def daily(symbol, rng="9mo"):
+    res = await _chart(symbol, rng)
     ts = res.get("timestamp") or []
     q = (res.get("indicators") or {}).get("quote", [{}])[0]
     bars = []
