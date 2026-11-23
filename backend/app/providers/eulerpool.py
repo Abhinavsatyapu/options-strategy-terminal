@@ -130,7 +130,19 @@ async def probe_v1(symbol: str, expiry: str) -> list[dict]:
     status, top-level keys, first contract and every time-like field — to learn whether it is intraday (delayed) or EOD."""
     out = []
     hdr = {"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"}
-    for url in (f"https://api.eulerpool.com/v1/options/{symbol}/chain", f"https://api.eulerpool.com/api/1/options/{symbol}/chain"):
+    for spec in ("https://api.eulerpool.com/openapi.json", "https://api.eulerpool.com/api/openapi.json"):
+        try:
+            r = await client().get(spec, headers=hdr)
+            if r.status_code == 200:
+                paths = r.json().get("paths", {})
+                opt = {p: {m: (v.get("summary") or "")[:90] for m, v in ops.items() if isinstance(v, dict)}
+                       for p, ops in paths.items() if "option" in p.lower()}
+                out.append({"spec": spec, "n_paths": len(paths), "option_paths": opt})
+                break
+            out.append({"spec": spec, "status": r.status_code})
+        except Exception as e:  # noqa: BLE001
+            out.append({"spec": spec, "error": repr(e)[:120]})
+    for url in ():
         rec = {"url": url}
         try:
             r = await client().get(url, params={"expiration": expiry}, headers=hdr)
