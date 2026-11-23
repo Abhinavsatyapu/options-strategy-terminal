@@ -138,3 +138,23 @@ def test_marketdata_parser_and_live_flag(monkeypatch):
     assert c["realtime"] and c["delay_minutes"] == 0
     p = [q for q in c["quotes"] if q["kind"] == "P"][0]
     assert (p["strike"], p["bid"], p["ask"], p["oi"], p["multiplier"]) == (64, 4.0, 4.4, 300, 100)
+
+
+def test_hl_cold_start_uses_live_book_when_metadata_rate_limited(monkeypatch):
+    from app.providers import perps
+    async def boom(*a, **k):
+        raise perps.ProviderError("Hyperliquid HTTP 429")
+    async def book(coin):
+        assert coin == "xyz:ZZTEST"
+        return {"bid": 9.9, "ask": 10.1, "mid": 10.0}
+    monkeypatch.setattr(perps, "hl_dexes", boom)
+    monkeypatch.setattr(perps, "hl_dex_ctx", boom)
+    monkeypatch.setattr(perps, "hl_book", book)
+    perps._LISTINGS.pop("ZZTEST", None)
+    out = asyncio.run(perps.hyperliquid("ZZTEST"))
+    assert len(out) == 1 and out[0]["price"] == 10.0 and out[0]["symbol"] == "xyz:ZZTEST" and out[0]["metadata_stale"]
+
+    async def nobook(coin):
+        raise perps.ProviderError("empty book")
+    monkeypatch.setattr(perps, "hl_book", nobook)
+    assert asyncio.run(perps.hyperliquid("ZZTEST")) == []

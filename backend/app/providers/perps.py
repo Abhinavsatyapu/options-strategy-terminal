@@ -68,7 +68,8 @@ async def hyperliquid(ticker: str) -> list[dict]:
         res = await asyncio.gather(*[hl_dex_ctx(d) for d in dexes], return_exceptions=True)
     except Exception:  # noqa: BLE001
         dexes, res = [], []
-    if dexes and all(isinstance(x, Exception) for x in res):
+    meta_failed = not dexes or all(isinstance(x, Exception) for x in res)
+    if dexes and meta_failed:
         dexes, res = [], []
     for dex, rows in zip(dexes, res):
         if isinstance(rows, Exception):
@@ -89,6 +90,19 @@ async def hyperliquid(ticker: str) -> list[dict]:
         _LISTINGS[t] = [{k: v for k, v in i.items()} for i in out]
     elif t in _LISTINGS:  # metadata rate-limited: reuse the last known listing, price still comes live from the book
         out = [dict(i, metadata_stale=True) for i in _LISTINGS[t]]
+    elif meta_failed:
+        # Cold start (fresh instance, no remembered listing) while the metadata calls are rate-limited: the l2Book
+        # endpoint is a separate, lighter call, so ask trade.xyz's book for the ticker directly. A real live book
+        # only; the caller still sanity-checks the price against the stock quote.
+        coin = f"xyz:{t}"
+        try:
+            b = await hl_book(coin)
+            out = [{"venue": "Hyperliquid (xyz)", "symbol": coin, "type": "perpetual", "metadata_stale": True,
+                    "contract_multiplier": 1, "unit_shares": 1.0, "funding_interval_h": 1, "fetched_at": now_iso(),
+                    **b, "price": b["mid"], "price_source": "Hyperliquid live order book (mid of best bid/ask)"}]
+        except Exception:  # noqa: BLE001
+            out = []
+        return out
     for i in out:  # live order-book price is the hedge price
         try:
             b = await hl_book(i["symbol"])
