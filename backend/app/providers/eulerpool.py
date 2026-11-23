@@ -142,6 +142,16 @@ async def probe_v1(symbol: str, expiry: str) -> list[dict]:
     for spec in specs + ["https://api.eulerpool.com/openapi.json"]:
         try:
             r = await client().get(spec, headers=hdr)
+            if r.status_code == 200 and not r.text.lstrip().startswith("{"):
+                import re as _re
+                lines = r.text.splitlines()
+                hits = []
+                for i, ln in enumerate(lines):
+                    if _re.match(r"^\s{2}/\S*option\S*:\s*$", ln, _re.I):
+                        summ = next((x.strip() for x in lines[i + 1:i + 8] if "summary:" in x or "description:" in x), "")
+                        hits.append(ln.strip().rstrip(":") + " | " + summ[:110])
+                out.append({"spec": spec, "yaml_option_paths": hits[:40]})
+                break
             if r.status_code == 200:
                 paths = r.json().get("paths", {})
                 opt = {p: {m: (v.get("summary") or "")[:90] for m, v in ops.items() if isinstance(v, dict)}
