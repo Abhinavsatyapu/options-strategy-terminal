@@ -123,3 +123,29 @@ async def options_all(symbol: str) -> dict:
                 "quotes": quotes, "spot": fnum(j.get("underlyingPrice") or j.get("underlying_price") or j.get("price")),
                 "sample_keys": dict(SAMPLE_KEYS)}
     return await CACHE.get(("ep_all", symbol), max(settings.delayed_ttl, 60), fetch)
+
+
+async def probe_v1(symbol: str, expiry: str) -> list[dict]:
+    """Diagnostic: Eulerpool documents a newer chain route (/v1/options/{T}/chain). Record what it returns on this key —
+    status, top-level keys, first contract and every time-like field — to learn whether it is intraday (delayed) or EOD."""
+    out = []
+    hdr = {"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"}
+    for url in (f"https://api.eulerpool.com/v1/options/{symbol}/chain", f"https://api.eulerpool.com/api/1/options/{symbol}/chain"):
+        rec = {"url": url}
+        try:
+            r = await client().get(url, params={"expiration": expiry}, headers=hdr)
+            rec["status"] = r.status_code
+            if r.status_code == 200:
+                j = r.json()
+                rec["top_keys"] = list(j.keys())[:20] if isinstance(j, dict) else type(j).__name__
+                rec["time_fields"] = {k: v for k, v in (j.items() if isinstance(j, dict) else []) if any(t in k.lower() for t in ("time", "asof", "date", "updated", "delay"))}
+                calls = (j.get("calls") if isinstance(j, dict) else None) or []
+                if calls:
+                    rec["n_calls"] = len(calls)
+                    rec["first_call"] = calls[len(calls) // 2] if isinstance(calls, list) else str(calls)[:300]
+            else:
+                rec["body"] = r.text[:200]
+        except Exception as e:  # noqa: BLE001
+            rec["error"] = repr(e)[:200]
+        out.append(rec)
+    return out
