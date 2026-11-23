@@ -23,8 +23,18 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 @app.on_event("startup")
 async def _startup():
     db.init()
-    asyncio.create_task(_selftest())
+    asyncio.create_task(_selftest_loop())
     asyncio.create_task(_model_backtest_boot())
+
+
+async def _selftest_loop():
+    """Self-check at startup and every 30 minutes, so the logs always show current health (read by the scheduled check)."""
+    while True:
+        try:
+            await _selftest()
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(1800)
 
 
 BT_TICKERS = ("HOOD", "NBIS", "CRCL", "PLTR", "BE", "MSTR", "AMD", "INTC", "CRWV", "AAPL", "NVDA", "TSLA", "META", "COIN")
