@@ -34,13 +34,6 @@ async def _selftest_loop():
             await _selftest()
         except Exception:  # noqa: BLE001
             pass
-        try:
-            import json, logging
-            from .providers import eulerpool
-            ex = await market.expirations("HOOD")
-            logging.getLogger("uvicorn.error").info("EPV1PROBE %s", json.dumps(await eulerpool.probe_v1("HOOD", ex["default"]), default=str)[:6000])
-        except Exception as e:  # noqa: BLE001
-            logging.getLogger("uvicorn.error").info("EPV1PROBE error %r", e)
         await asyncio.sleep(1800)
 
 
