@@ -130,53 +130,50 @@ async def probe_v1(symbol: str, expiry: str) -> list[dict]:
     status, top-level keys, first contract and every time-like field — to learn whether it is intraday (delayed) or EOD."""
     out = []
     hdr = {"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"}
-    specs = []
-    try:  # the 404 body names the spec URL
-        r0 = await client().get(f"https://api.eulerpool.com/v1/options/{symbol}/chain", headers=hdr)
-        u = (r0.json() or {}).get("openapi_spec")
-        if u:
-            specs.append(u)
-            out.append({"spec_from_404": u})
-    except Exception:  # noqa: BLE001
-        pass
-    for spec in specs + ["https://api.eulerpool.com/openapi.json"]:
+    import re as _re
+    def walk_times(o, acc, depth=0):
+        if depth > 4 or len(acc) > 12:
+            return
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if isinstance(v, (str, int, float)) and _re.search(r"time|asof|date|updated|timestamp|delay", k, _re.I):
+                    acc[k] = v
+                elif isinstance(v, (dict, list)):
+                    walk_times(v, acc, depth + 1)
+        elif isinstance(o, list) and o:
+            walk_times(o[0], acc, depth + 1)
+    def first_leaf(o, depth=0):
+        while depth < 5:
+            if isinstance(o, dict):
+                lst = next((v for v in o.values() if isinstance(v, list) and v), None)
+                if lst is None:
+                    return {k: v for k, v in list(o.items())[:25] if not isinstance(v, (dict, list))}
+                o = lst
+            elif isinstance(o, list) and o:
+                o = o[len(o) // 2]
+            else:
+                return o
+            depth += 1
+        return str(o)[:400]
+    base = "https://api.eulerpool.com/api/1"
+    for path, params in ((f"/equity-extended/options-chain/{symbol}", {"expiration": expiry}),
+                         (f"/derivatives/options/greeks/{symbol}", {"expiration": expiry}),
+                         (f"/market/options-flow/{symbol}", {}),
+                         (f"/derivatives/options/flow/{symbol}", {})):
+        rec = {"path": path}
         try:
-            r = await client().get(spec, headers=hdr)
-            if r.status_code == 200 and not r.text.lstrip().startswith("{"):
-                import re as _re
-                lines = r.text.splitlines()
-                hits = []
-                for i, ln in enumerate(lines):
-                    if _re.match(r"^\s{2}/\S*option\S*:\s*$", ln, _re.I):
-                        summ = next((x.strip() for x in lines[i + 1:i + 8] if "summary:" in x or "description:" in x), "")
-                        hits.append(ln.strip().rstrip(":") + " | " + summ[:110])
-                out.append({"spec": spec, "yaml_option_paths": hits[:40]})
-                break
-            if r.status_code == 200:
-                paths = r.json().get("paths", {})
-                opt = {p: {m: (v.get("summary") or "")[:90] for m, v in ops.items() if isinstance(v, dict)}
-                       for p, ops in paths.items() if "option" in p.lower()}
-                out.append({"spec": spec, "n_paths": len(paths), "option_paths": opt})
-                break
-            out.append({"spec": spec, "status": r.status_code})
-        except Exception as e:  # noqa: BLE001
-            out.append({"spec": spec, "error": repr(e)[:120]})
-    for url in ():
-        rec = {"url": url}
-        try:
-            r = await client().get(url, params={"expiration": expiry}, headers=hdr)
+            r = await client().get(base + path, params=params, headers=hdr)
             rec["status"] = r.status_code
             if r.status_code == 200:
                 j = r.json()
-                rec["top_keys"] = list(j.keys())[:20] if isinstance(j, dict) else type(j).__name__
-                rec["time_fields"] = {k: v for k, v in (j.items() if isinstance(j, dict) else []) if any(t in k.lower() for t in ("time", "asof", "date", "updated", "delay"))}
-                calls = (j.get("calls") if isinstance(j, dict) else None) or []
-                if calls:
-                    rec["n_calls"] = len(calls)
-                    rec["first_call"] = calls[len(calls) // 2] if isinstance(calls, list) else str(calls)[:300]
+                rec["top"] = list(j.keys())[:15] if isinstance(j, dict) else f"list[{len(j)}]"
+                t = {}
+                walk_times(j, t)
+                rec["times"] = t
+                rec["sample"] = first_leaf(j)
             else:
-                rec["body"] = r.text[:200]
+                rec["body"] = r.text[:160]
         except Exception as e:  # noqa: BLE001
-            rec["error"] = repr(e)[:200]
+            rec["error"] = repr(e)[:160]
         out.append(rec)
     return out
