@@ -126,6 +126,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             direction, forced_by_sheet = "BULL", f"bull form: the PDF traded {m['symbol']} that way in {ref['ticker_bull_share']:.0%} of rows"
         elif ref["ticker_bull_share"] <= 0.25:
             direction, forced_by_sheet = "BEAR", f"bear form: the PDF traded {m['symbol']} that way in {1 - ref['ticker_bull_share']:.0%} of rows"
+    if direction == "auto":  # adopted from the backtest: bull form (calls debit, puts 2x credit); trend-switching lost money
+        direction, forced_by_sheet = "BULL", "bull form: adopted from the 52-week backtest (trend-based switching lost money)"
     cands, err = S_.enumerate_candidates(quotes, S, T, p, direction, sigma_range=sig, bands=win, ref=ref)
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):

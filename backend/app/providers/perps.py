@@ -9,8 +9,16 @@ BN = "https://fapi.binance.com"
 MAX_DEVIATION = 0.05
 
 
+_LISTINGS: dict = {}  # ticker -> last good listing rows (venue/symbol metadata), used when Hyperliquid rate-limits us
+
+
 async def _hl(body):
-    r = await client().post(HL, json=body)
+    for wait in (0, 0.7, 2.0):  # Hyperliquid limits by IP (Render IPs are shared): back off on 429
+        if wait:
+            await asyncio.sleep(wait)
+        r = await client().post(HL, json=body)
+        if r.status_code != 429:
+            break
     if r.status_code != 200:
         raise ProviderError(f"Hyperliquid HTTP {r.status_code}")
     return r.json()
@@ -20,7 +28,7 @@ async def hl_dexes():
     async def fetch():
         j = await _hl({"type": "perpDexs"})
         return [""] + [d["name"] for d in j if d and d.get("name")]
-    return await CACHE.get(("hl_dexes",), 3600, fetch)
+    return await CACHE.get(("hl_dexes",), 6 * 3600, fetch)
 
 
 async def hl_dex_ctx(dex):
@@ -30,7 +38,7 @@ async def hl_dex_ctx(dex):
             body["dex"] = dex
         meta, ctxs = await _hl(body)
         return list(zip(meta.get("universe", []), ctxs))
-    return await CACHE.get(("hl_ctx", dex), 3, fetch)
+    return await CACHE.get(("hl_ctx", dex), 30, fetch)  # metadata/funding/OI only; the live price comes from l2Book
 
 
 async def hl_book(coin: str) -> dict:
@@ -52,8 +60,16 @@ async def hl_book(coin: str) -> dict:
 async def hyperliquid(ticker: str) -> list[dict]:
     t = ticker.upper()
     out = []
-    dexes = await hl_dexes()
-    res = await asyncio.gather(*[hl_dex_ctx(d) for d in dexes], return_exceptions=True)
+    try:
+        try:
+            dexes = await hl_dexes()
+        except Exception:  # noqa: BLE001
+            dexes = ["", "xyz"]  # cold start under rate limit: trade.xyz lists the US stock perps
+        res = await asyncio.gather(*[hl_dex_ctx(d) for d in dexes], return_exceptions=True)
+    except Exception:  # noqa: BLE001
+        dexes, res = [], []
+    if dexes and all(isinstance(x, Exception) for x in res):
+        dexes, res = [], []
     for dex, rows in zip(dexes, res):
         if isinstance(rows, Exception):
             continue
@@ -69,6 +85,10 @@ async def hyperliquid(ticker: str) -> list[dict]:
                         "open_interest": fnum(c.get("openInterest")), "day_volume_usd": fnum(c.get("dayNtlVlm")),
                         "max_leverage": u.get("maxLeverage"), "lot_step": 10 ** (-szd), "unit_shares": 1.0,
                         "contract_multiplier": 1, "fetched_at": now_iso()})
+    if out:
+        _LISTINGS[t] = [{k: v for k, v in i.items()} for i in out]
+    elif t in _LISTINGS:  # metadata rate-limited: reuse the last known listing, price still comes live from the book
+        out = [dict(i, metadata_stale=True) for i in _LISTINGS[t]]
     for i in out:  # live order-book price is the hedge price
         try:
             b = await hl_book(i["symbol"])
