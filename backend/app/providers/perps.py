@@ -6,7 +6,7 @@ from .base import client, CACHE, ProviderError, fnum, now_iso
 
 HL = "https://api.hyperliquid.xyz/info"
 BN = "https://fapi.binance.com"
-MAX_DEVIATION = 0.05
+MAX_DEVIATION = 0.15  # name-collision guard only; weekend/overnight moves of 5-10% are real (HOOD +5.6% Fri close -> Mon pre-market)
 
 
 _LISTINGS: dict = {}  # ticker -> last good listing rows (venue/symbol metadata), used when Hyperliquid rate-limits us
