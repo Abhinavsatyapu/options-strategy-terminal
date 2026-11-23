@@ -130,7 +130,16 @@ async def probe_v1(symbol: str, expiry: str) -> list[dict]:
     status, top-level keys, first contract and every time-like field — to learn whether it is intraday (delayed) or EOD."""
     out = []
     hdr = {"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"}
-    for spec in ("https://api.eulerpool.com/openapi.json", "https://api.eulerpool.com/api/openapi.json"):
+    specs = []
+    try:  # the 404 body names the spec URL
+        r0 = await client().get(f"https://api.eulerpool.com/v1/options/{symbol}/chain", headers=hdr)
+        u = (r0.json() or {}).get("openapi_spec")
+        if u:
+            specs.append(u)
+            out.append({"spec_from_404": u})
+    except Exception:  # noqa: BLE001
+        pass
+    for spec in specs + ["https://api.eulerpool.com/openapi.json"]:
         try:
             r = await client().get(spec, headers=hdr)
             if r.status_code == 200:
