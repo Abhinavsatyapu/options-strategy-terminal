@@ -153,8 +153,8 @@ def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
                    "same_as_recommended": {(l.kind, l.strike) for l in legs_c} == {(l.kind, l.strike) for l in best["legs"]}}
     if out:
         out.pop("_key")
-        out["rule"] = ("Highest guaranteed-side profit: the larger of the two smaller target profits (up and down, at expiry, "
-                       "after round-trip costs), among candidates that meet the PDF rules (distance band, theta > 0, credit finances debit).")
+        out["rule"] = ("Chosen because its weaker side is the strongest: of all candidates meeting the PDF rules (distance band, "
+                       "theta > 0, credit finances debit), this one has the largest profit at whichever target pays less, at expiry after costs.")
     return out
 
 
