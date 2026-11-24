@@ -160,10 +160,7 @@ async def _model_backtest_boot():
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))
         # comparison: the previous sigma-window distances on the same weeks
-        runs = [("pdf-w3", s)]
-        for dist, w in (("pdf", 0.0), ("sigma", 0.0)):
-            rr = await run_model_backtest(mode=mode, dist=dist, dist_weight=w)
-            runs.append((f"{dist}-w{w:g}", rr["summary"]))
+        runs = [("pdf-w3", s)]  # comparison runs (pdf/sigma x ranking on/off) were done on 2026-11-24; see docs/STRATEGY_SPEC.md
         s2 = runs[-1][1]
         for k in ("A@0.96", "B@0.96", "D2"):
             for tag, ss in runs:

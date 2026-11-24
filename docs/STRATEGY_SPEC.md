@@ -114,3 +114,17 @@ Black-Scholes pricing/Greeks/IV solver; delta-neutral hedge comparison; quote va
 zero-bid, wide spread, OI); contract-multiplier check; Reg-T-style margin estimate; fees and slippage;
 mid (theoretical) vs natural (executable) P&L; earnings-in-window warning; perp venue discovery
 (Hyperliquid HIP-3, Binance USDⓈ-M TradFi) with a price-sanity check against spot.
+
+## Short-strike distance (revised 2026-11-24)
+
+The PDF places the short strikes by % of price, and its distance grows with days to expiry (79 rows; corr 0.55 with √DTE):
+0–3 DTE median 4.7% up / 5.1% down, 4–5 DTE 6.8% / 5.8%, 6–9 DTE 7.1% / 7.1%.
+Fitted rule: **up = 3.26% + 1.65%·√DTE, down = 3.84% + 1.23%·√DTE**, times the ticker's own factor where the PDF traded it ≥3 times
+(BE 1.11/1.08, CRCL 1.04/1.15, CRWV 0.86/1.19, HOOD 0.97/0.79, MSTR 0.65/0.71, NBIS 1.30/1.08, PLTR 0.75/0.97, SPCX 0.81/0.79).
+Search band 0.85–1.25 × target; distance-to-target is the primary ranking term. Replaces the earlier 0.5–1.25σ window,
+which for low-IV tickers or short expiries put strikes 1.4–3% away (AAPL) — far closer than the sheet ever traded.
+
+Model backtest (14 tickers × 52 weeks, entered 2026-11-24, A @ 96%): PDF rule −$57.0k; PDF band without distance ranking −$53.3k;
+old σ window −$38.1k. The same σ rule made +$29.3k on 2026-11-22. The swing comes from the IV/RV input taken from the live chain
+(e.g. HOOD 1.40 → 1.13, NVDA 1.06 → 0.80), not from the strike rule: the model backtest cannot rank strike rules reliably.
+Real historical option quotes are needed for that.
