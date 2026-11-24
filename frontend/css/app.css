@@ -134,3 +134,10 @@ details summary{cursor:pointer;color:var(--muted)}
 .compare-table tr.best-row td:first-child{box-shadow:inset 4px 0 0 var(--signal)}
 .compare-table th:first-child,.compare-table td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);min-width:120px}
 .compare-table tr.best-row td:first-child{background:color-mix(in srgb, var(--signal) 22%, var(--panel))}
+
+.picks{display:grid;gap:14px;margin-bottom:14px}
+.pick{border:2px solid var(--signal);background:color-mix(in srgb, var(--signal) 8%, var(--panel))}
+.pick-b{border-color:var(--up);background:color-mix(in srgb, var(--up) 7%, var(--panel))}
+.pick h3{margin-top:0}
+.compare-table tr.two-row td{background:color-mix(in srgb, var(--up) 14%, var(--panel))}
+.compare-table tr.two-row td:first-child{box-shadow:inset 4px 0 0 var(--up);background:color-mix(in srgb, var(--up) 20%, var(--panel))}

@@ -151,7 +151,7 @@ function renderReport() {
   }
   const ev = r.evaluation, t = ev.targets, h = r.hedge, m = ev.max;
   const hi = r.hedge_instrument;
-  el.innerHTML = decisionBlock(r) + `
+  el.innerHTML = picksBlock(r) + decisionBlock(r) + `
   <section class="panel fut-headline" style="margin-top:14px">
     <div><span class="k">Futures hedge quantity</span>
       <span class="v ${h.qty < 0 ? "neg" : "pos"}">${h.direction} ${fmt(Math.abs(h.qty), Math.abs(h.qty) % 1 ? 3 : 0)}</span>
@@ -160,7 +160,6 @@ function renderReport() {
       <dt>PDF formula before rounding</dt><dd>${fmt(h.pdf_qty_raw, 1)}</dd><dt>Delta-neutral would be</dt><dd>${fmt(h.delta_neutral_qty, 1)}</dd>
       <dt>Net delta after hedge</dt><dd>${fmt(h.net_delta, 1)} sh</dd></dl>
   </section>
-  ${twoSidedBlock(r)}
   <div class="grid g4" style="margin-top:14px">
     <div class="metric panel"><span class="v">${r.direction === "BULL" ? "Bull" : "Bear"} form</span><span class="k">${esc(r.recommendation.why_strategy)}</span></div>
     <div class="metric panel"><span class="v">${signed(Math.min(t.est_up_net_expiry, t.est_down_net_expiry))}</span><span class="k">worse of the two expiry targets (after MM reserve)</span></div>
@@ -416,4 +415,34 @@ function twoSidedBlock(r) {
     </div>
     <p class="mut">At expiry, after ${money(x.costs_roundtrip)} round-trip costs. Margin ${money(x.margin)}, theta ${signed(x.theta_day)}/day. ${esc(x.rule)}</p>
   </section>`;
+}
+
+
+function pickCard(x, title, why, cls, hi) {
+  if (!x) return "";
+  return `<section class="panel pick ${cls}">
+    <h3>${title} <span class="tag">${esc(x.id)} · ${esc(x.label)}</span></h3>
+    <div class="ts-grid">
+      <div><span class="k">Four legs</span><ol class="ts-legs">${x.legs.map(l => `<li>${esc(l.replace("+", "BUY ").replace("−", "SELL "))}</li>`).join("")}</ol></div>
+      <div><span class="k">Futures quantity</span><span class="v ${x.futures_qty < 0 ? "neg" : "pos"}">${x.futures_qty < 0 ? "SHORT" : "LONG"} ${fmt(Math.abs(x.futures_qty), 0)}</span>
+        <span class="mut">${hi ? esc(hi.symbol) : ""}</span></div>
+      <div><span class="k">Profit at up / down target (expiry)</span><span class="v">${signed(x.up_expiry_net)} / ${signed(x.down_expiry_net)}</span>
+        <span class="mut">if hit today: ${signed(x.up_today_net)} / ${signed(x.down_today_net)}</span></div>
+      <div><span class="k">Worst within ±2σ · capital</span><span class="v">${signed(x.loss_within_2sigma)}</span>
+        <span class="mut">${money(x.capital_required)} · θ ${signed(x.greeks.theta, 2)}/day · score ${fmt(x.score, 2)}</span></div>
+    </div>
+    <p class="mut">${why}</p>
+  </section>`;
+}
+
+function picksBlock(r) {
+  const c = r.comparison || [], pk = r.picks || {};
+  const a = c.find(x => x.id === pk.best_score), b = c.find(x => x.id === pk.max_both_directions);
+  if (!a && !b) return "";
+  const same = a && b && a.id === b.id;
+  return `<div class="picks">
+    ${pickCard(a, same ? "★ Recommended — best score and max profit both ways" : "★ Recommended 1 — Best score", "Highest score in the comparison: profit at the weaker target plus half the worst loss within ±2σ, per dollar of capital (balances profit with downside).", "pick-a", r.hedge_instrument)}
+    ${same ? "" : pickCard(b, "★ Recommended 2 — Max profit in both directions", "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument)}
+    <p class="mut">Sections A–H below analyse variant A (the PDF-ranked strategy); compare all variants on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
+  </div>`;
 }

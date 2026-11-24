@@ -140,6 +140,7 @@ def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
         up, dn = tg["est_up_net_expiry"] - cost, tg["est_down_net_expiry"] - cost
         key = (min(up, dn), up + dn)
         if out is None or key > out["_key"]:
+            _keep = (legs_c, hr_c, ev_c)
             sc = next(l.strike for l in legs_c if l.kind == "C" and l.qty < 0)
             sp = next(l.strike for l in legs_c if l.kind == "P" and l.qty < 0)
             out = {"_key": key, "legs": legs_to_dict(legs_c),
@@ -153,6 +154,7 @@ def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
                    "same_as_recommended": {(l.kind, l.strike) for l in legs_c} == {(l.kind, l.strike) for l in best["legs"]}}
     if out:
         out.pop("_key")
+        out["_objs"] = _keep
         out["rule"] = ("Chosen because its weaker side is the strongest: of all candidates meeting the PDF rules (distance band, "
                        "theta > 0, credit finances debit), this one has the largest profit at whichever target pays less, at expiry after costs.")
     return out
@@ -276,6 +278,12 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     comps.append(_config_summary("D1", "Same legs, delta-neutral futures hedge", ld, hrd, evd, S, em, p.capital, bool(inst)))
     le, he, hre, eve = S_.finalize(best, n, S, T, p, inst, fut_px, hedge_scale=0.75)
     comps.append(_config_summary("D2", "Same legs, 0.75× PDF hedge", le, hre, eve, S, em, p.capital, bool(inst)))
+    if two_sided and two_sided.get("_objs"):
+        lm, hrm, evm = two_sided.pop("_objs")
+        if not two_sided["same_as_recommended"]:
+            comps.append(_config_summary("M", "Max profit in both directions (strongest weaker side)", lm, hrm, evm, S, em, p.capital, bool(inst)))
+    best_score = max(comps, key=lambda c: c["score"])
+    two_id = "M" if any(c["id"] == "M" for c in comps) else "A"
     from .synth_backtest import LAST as _BT
     cfgs = ((_BT.get("summary") or {}).get("configs") or {})
     for c in comps:
@@ -288,6 +296,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
                              "ticker_total": t and t["total"], "ticker_win_rate": t and t["win_rate"]}
         if c["id"] == "C":
             c["backtest_note"] = "Rejected by backtest: credit 1.5× debit lost money in every run (14 tickers × 52 weeks)."
+    for c in comps:
+        c["pick"] = [x for x, ok in (("best_score", c["id"] == best_score["id"]), ("max_both_directions", c["id"] == two_id)) if ok]
     rec = next(c for c in comps if c["id"] == "A")  # adopted from backtest: A (best risk-adjusted), not the ex-ante score
     rec["adopted_note"] = f"Adopted from the 52-week backtest: variant A, hedge {p.hedge_factor:.0%}, unwind at short-strike touch."
     trend = ana["trend"]["label"]
@@ -314,6 +324,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "evaluation": ev, "funding": funding, "market_making": mm,
         "params": asdict(p), "checks": checks,
         "comparison": comps, "recommended": rec["id"],
+        "picks": {"best_score": best_score["id"], "max_both_directions": two_id},
         "recommendation": {
             "suggested": rec["label"], "id": rec["id"],
             "why_strategy": (f"{best['direction'].title()} form chosen: it scored highest among {len(cands)} PDF-valid candidates "

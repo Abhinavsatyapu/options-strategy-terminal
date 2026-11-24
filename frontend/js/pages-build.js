@@ -148,9 +148,10 @@ OSIT.pages.compare = {
     const el = document.getElementById("cp");
     if (!r || r.error) { el.innerHTML = needSelection(); return; }
     const c = r.comparison;
-    const best = c.reduce((a, x) => (x.score > a.score ? x : a), c[0]);
+    const best = c.find(x => x.id === (r.picks || {}).best_score) || c.reduce((a, x) => (x.score > a.score ? x : a), c[0]);
+    const two = c.find(x => x.id === (r.picks || {}).max_both_directions);
     el.innerHTML = `<section class="panel best-card">
-      <h3>★ Best strategy: ${esc(best.id)} — ${esc(best.label)}</h3>
+      <h3>★ Best score: ${esc(best.id)} — ${esc(best.label)}</h3>
       <div class="ts-grid">
         <div><span class="k">Four legs</span><ol class="ts-legs">${best.legs.map(l => `<li>${esc(l.replace("+", "BUY ").replace("−", "SELL "))}</li>`).join("")}</ol></div>
         <div><span class="k">Futures quantity</span><span class="v ${best.futures_qty < 0 ? "neg" : "pos"}">${best.futures_qty < 0 ? "SHORT" : "LONG"} ${fmt(Math.abs(best.futures_qty), 0)}</span>
@@ -162,7 +163,7 @@ OSIT.pages.compare = {
       <p class="mut">Best = highest score: the smaller of the two target profits plus half the worst loss within ±2σ, per dollar of capital — profit in both directions, penalised for downside.</p>
     </section>
     <section class="panel" style="margin-top:14px">${table([
-      { h: "", left: 1, f: x => `<strong>${x.id === best.id ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best</span>' : ""}${x.id === r.recommended ? ' <span class="tag">Backtest-adopted</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
+      { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === r.recommended ? ' <span class="tag">Backtest-adopted</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
       { h: "Configuration", left: 1, k: "label" }, { h: "Legs", left: 1, f: x => `<span class="mut">${esc(x.legs.join("  "))}</span>` },
       { h: "Futures", f: x => qtyS(x.futures_qty) }, { h: "Net premium", f: x => signed(x.net_premium) }, { h: "Capital", f: x => money(x.capital_required) },
       { h: "Net Δ", f: x => fmt(x.greeks.delta, 1) }, { h: "Θ/day", f: x => signed(x.greeks.theta, 2) }, { h: "Vega", f: x => signed(x.greeks.vega, 2) },
@@ -174,7 +175,7 @@ OSIT.pages.compare = {
       { h: "Backtest win rate", f: x => x.backtest ? pct(x.backtest.win_rate, 0) : "" },
       { h: "Worst week", f: x => x.backtest ? signed(x.backtest.worst) : "" },
       { h: "Forecast error at target", f: x => x.backtest && x.backtest.prediction_error != null ? money(x.backtest.prediction_error) : "" },
-      { h: "This ticker (52 wk)", f: x => x.backtest && x.backtest.ticker_total != null ? signed(x.backtest.ticker_total) : "" }], c, "compare-table", x => x.id === best.id ? "best-row" : "")}
+      { h: "This ticker (52 wk)", f: x => x.backtest && x.backtest.ticker_total != null ? signed(x.backtest.ticker_total) : "" }], c, "compare-table", x => x.id === best.id ? "best-row" : two && x.id === two.id ? "best-row two-row" : "")}
       <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p class="mut">"Backtest-adopted" marks variant A, chosen from the 22 Nov backtest. Backtest figures are model-priced (real stock prices, modelled option prices) and re-run at each restart; they swing with the implied-vs-realised volatility input, so treat them as a rough check, not proof.</p></section>`;
   },
 };
