@@ -114,7 +114,7 @@ def decide(r: dict, limits=DEFAULT_LIMITS) -> dict:
     thin = []
     for l in legs:
         if l.get("bid") is not None and l.get("ask") is not None and l["entry"] > 0:
-            if (l["ask"] - l["bid"]) / l["entry"] > limits["max_leg_spread_pct"] and (l["ask"] - l["bid"]) > 0.10:
+            if (l["ask"] - l["bid"]) / l["entry"] > limits["max_leg_spread_pct"] and (l["ask"] - l["bid"]) > 0.20:  # cheap OTM weeklies quote $0.10-0.20 wide
                 wide.append(f"{l['strike']:g}{l['kind']}")
         if l.get("oi") is not None and l["oi"] < limits["min_open_interest"]:
             thin.append(f"{l['strike']:g}{l['kind']} (OI {l['oi']:.0f})")

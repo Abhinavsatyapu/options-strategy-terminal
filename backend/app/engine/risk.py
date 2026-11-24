@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 DEFAULT_LIMITS = {
     "max_spread_pct": 0.35,       # (ask-bid)/mid
     "max_spread_abs_floor": 0.10,  # always allow spreads up to $0.10
+    "unusable_spread_pct": 0.60,   # only quotes wider than this (or $0.25) are dropped; between the two it is a warning
+    "unusable_spread_abs": 0.25,   # cheap 5-8% OTM weeklies (the PDF's strikes) often quote $0.10-0.20 wide
     "min_open_interest": 10,
     "max_quote_age_sec_realtime": 120,
     "max_quote_age_sec_delayed": 3600,
@@ -28,8 +30,10 @@ def quote_issues(q: dict, delayed: bool, now: datetime | None = None, limits=DEF
     mid = (bid + ask) / 2
     if mid > 0:
         spread = ask - bid
-        if spread > max(limits["max_spread_abs_floor"], limits["max_spread_pct"] * mid):
+        if spread > max(limits.get("unusable_spread_abs", 0.25), limits.get("unusable_spread_pct", 0.6) * mid):
             out.append(f"wide spread {spread:.2f} ({spread / mid:.0%} of mid)")
+        elif spread > max(limits["max_spread_abs_floor"], limits["max_spread_pct"] * mid):
+            out.append(f"warn: spread {spread:.2f} ({spread / mid:.0%} of mid) is wide — cost is counted at bid/ask")
     if q.get("multiplier", 100) != 100:
         out.append(f"non-standard multiplier {q.get('multiplier')}")
     qt = q.get("quote_time")

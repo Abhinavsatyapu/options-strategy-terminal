@@ -130,7 +130,7 @@ async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
             iss.append("no implied volatility")
         q["issues"] = iss
         q["stale"] = any(i.startswith("stale") for i in iss)
-        q["usable"] = all(i.startswith("stale") for i in iss)  # stale is flagged, not silently dropped
+        q["usable"] = all(i.startswith(("stale", "warn")) for i in iss)  # stale and wide-but-cheap are flagged, not dropped
     strikes = sorted({q["strike"] for q in quotes})
     missing = [k for k in strikes if not any(q["strike"] == k and q["kind"] == "C" for q in quotes)
                or not any(q["strike"] == k and q["kind"] == "P" for q in quotes)]

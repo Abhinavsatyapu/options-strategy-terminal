@@ -40,7 +40,21 @@ async def _distcheck():
             ex = await market.expirations(sym)
             r = await service.generate(sym, ex["default"], {})
             if r.get("error"):
-                row["error"] = str(r["error"])[:160]
+                row["error"] = str(r["error"])[:90]
+                try:  # what the chain holds inside the PDF distance bands
+                    S0 = (await market.spot(sym))["price"]
+                    ch = await market.chain(sym, ex["default"], S0, service.years_to_expiry(ex["default"]))
+                    win, _ = service.distance_window(sym, 0.5)
+                    def side(kind, lo, hi):
+                        qs = [q for q in ch["quotes"] if q["kind"] == kind and lo <= abs(q["strike"] / S0 - 1) <= hi
+                              and ((q["strike"] > S0) == (kind == "C"))]
+                        return {"n": len(qs), "usable": sum(1 for q in qs if q.get("usable")),
+                                "eg": [(q["strike"], q.get("bid"), q.get("ask"), (q.get("issues") or [""])[0][:30]) for q in qs[:3]]}
+                    row["S"] = round(S0, 2)
+                    row["calls_up_band"] = side("C", *win["up"])
+                    row["puts_down_band"] = side("P", *win["down"])
+                except Exception as e2:  # noqa: BLE001
+                    row["diag_exc"] = repr(e2)[:100]
             else:
                 S = (r.get("futures_price") or 0) - (r.get("basis") or 0)
                 legs = r.get("legs") or []
