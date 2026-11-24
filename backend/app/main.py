@@ -107,7 +107,7 @@ async def _ivrv(sym, bars):
     return 1.15, None, None
 
 
-async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pdf"):
+async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pdf", dist_weight=3.0):
     from . import synth_backtest as SB
     from .providers import yahoo
     import logging, time as _t
@@ -118,7 +118,7 @@ async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pd
         try:
             bars = await asyncio.wait_for(yahoo.daily(sym, "2y"), 40)
             r, iv, rv = await asyncio.wait_for(_ivrv(sym, bars), 40)
-            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks, None, mode, dist)
+            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks, None, mode, dist, dist_weight)
             log.info("BTPROG %s bars=%d ivrv=%.2f trades=%d secs=%.1f", sym, len(bars), r, len(per[sym]), _t.time() - t0)
             meta[sym] = {"ivrv": round(r, 2), "iv_now": iv, "rv_now": rv, "bars": len(bars), "from": bars[0]["date"], "to": bars[-1]["date"]}
         except Exception as e:  # noqa: BLE001
@@ -160,15 +160,17 @@ async def _model_backtest_boot():
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))
         # comparison: the previous sigma-window distances on the same weeks
-        r2 = await run_model_backtest(mode=mode, dist="sigma")
-        s2 = r2["summary"]
-        for k in ("A@0.96", "A@0.95", "B@0.96", "C@0.96", "D1", "D2"):
-            for tag, ss in (("pdf", s), ("sigma", s2)):
+        runs = [("pdf-w3", s)]
+        for dist, w in (("pdf", 0.0), ("sigma", 0.0)):
+            rr = await run_model_backtest(mode=mode, dist=dist, dist_weight=w)
+            runs.append((f"{dist}-w{w:g}", rr["summary"]))
+        s2 = runs[-1][1]
+        for k in ("A@0.96", "B@0.96", "D2"):
+            for tag, ss in runs:
                 o = (ss["configs"].get(k) or {}).get("overall") or {}
                 log.info("BTCMP %s %s %s", tag, k, json.dumps({x: o.get(x) for x in ("trades", "total", "avg", "win_rate", "worst", "max_drawdown", "profit_factor", "sharpe", "avg_margin", "tickers_profitable", "exits")}))
-        cmp = {sym: [((s["configs"].get("A@0.96") or {}).get("per_ticker") or {}).get(sym, {}).get("total"),
-                     ((s2["configs"].get("A@0.96") or {}).get("per_ticker") or {}).get(sym, {}).get("total")] for sym in r["trades"]}
-        log.info("BTCMPTICK pdf_vs_sigma A@0.96 %s", json.dumps(cmp))
+        cmp = {sym: [((ss["configs"].get("A@0.96") or {}).get("per_ticker") or {}).get(sym, {}).get("total") for _, ss in runs] for sym in r["trades"]}
+        log.info("BTCMPTICK %s A@0.96 %s", "/".join(t for t, _ in runs), json.dumps(cmp))
     except Exception as e:  # noqa: BLE001
         log.info("BTERROR %s %s", e, traceback.format_exc()[-800:])
 

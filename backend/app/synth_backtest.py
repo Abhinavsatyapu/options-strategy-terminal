@@ -153,7 +153,7 @@ def _margin(legs, fq, S, p):
         return None
 
 
-def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf"):
+def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf", dist_weight=3.0):
     """Return {config_id: (legs, direction)} for A, B, C (strikes) using the live generator on a model chain."""
     qs = synth_chain(S, iv, T)
     em_frac = iv * math.sqrt(T)
@@ -164,7 +164,7 @@ def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf"):
     else:  # previous rule, kept for comparison: 0.5-1.25 sigma of the move to expiry
         win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
                "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
-    cands, err = S_.enumerate_candidates(qs, S, T, p, direction, sigma_range=PDF["target_sigma_range"]["value"], bands=win, ref=ref)
+    cands, err = S_.enumerate_candidates(qs, S, T, p, direction, sigma_range=PDF["target_sigma_range"]["value"], bands=win, ref=ref, dist_weight=dist_weight)
     if not cands:
         return None, err
     best = cands[0]
@@ -185,7 +185,7 @@ def _direction(mode, closes, ref):
     return "BULL"
 
 
-def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", dist="pdf"):
+def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", dist="pdf", dist_weight=3.0):
     p = Params(r=0.04, capital=capital or 15000)
     ref = pdf_profile.reference(symbol)
     wk = _weeks(bars)
@@ -202,7 +202,7 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
         exp = date.fromisoformat(bars[b_]["date"])
         T = ((exp - date.fromisoformat(bars[a]["date"])).days) / 365
         dirn = _direction(mode, closes[: a + 1], ref)
-        cfg, err = build_configs(S0, T, iv, p, ref, dirn, symbol, dist)
+        cfg, err = build_configs(S0, T, iv, p, ref, dirn, symbol, dist, dist_weight)
         if not cfg:
             trades.append({"date": bars[a]["date"], "skipped": err})
             continue

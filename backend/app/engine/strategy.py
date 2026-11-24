@@ -70,7 +70,7 @@ def score_unit(legs, S, T, p: Params, notional_hint=None):
 
 def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, direction: str = "auto",
                          sigma_range=None, ratio: float = 2.0, width_ratio=None, max_per_dir: int = 40, bands: dict | None = None,
-                         ref: dict | None = None):
+                         ref: dict | None = None, dist_weight: float = 3.0):
     """bands = {"up": (lo, hi), "down": (lo, hi), "up_mid": x, "down_mid": y} as fractions of price (PDF distances)."""
     bands = bands or {"up": tuple(PDF["target_distance_band"]["value"]["up"]), "down": tuple(PDF["target_distance_band"]["value"]["down"])}
     sigma_range = sigma_range or PDF["target_sigma_range"]["value"]
@@ -126,7 +126,7 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
                             pen = abs(dd - d_mid / S) / (d_mid / S) + abs(cd - c_mid / S) / (c_mid / S)
                             sc["distance_penalty"] = round(pen, 4)
                             sc["dist_pct"] = {"debit_side": round(dd, 4), "credit_side": round(cd, 4)}
-                            sc["score"] -= 3.0 * pen
+                            sc["score"] -= dist_weight * pen
                         if sc and sc["worst"] > 0:
                             out.append({"direction": d, "legs": legs, "metrics": sc})
     lo_f, hi_f = PDF["credit_finances_debit"]["value"]
