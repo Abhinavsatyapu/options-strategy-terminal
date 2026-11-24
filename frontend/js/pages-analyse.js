@@ -160,6 +160,7 @@ function renderReport() {
       <dt>PDF formula before rounding</dt><dd>${fmt(h.pdf_qty_raw, 1)}</dd><dt>Delta-neutral would be</dt><dd>${fmt(h.delta_neutral_qty, 1)}</dd>
       <dt>Net delta after hedge</dt><dd>${fmt(h.net_delta, 1)} sh</dd></dl>
   </section>
+  ${twoSidedBlock(r)}
   <div class="grid g4" style="margin-top:14px">
     <div class="metric panel"><span class="v">${r.direction === "BULL" ? "Bull" : "Bear"} form</span><span class="k">${esc(r.recommendation.why_strategy)}</span></div>
     <div class="metric panel"><span class="v">${signed(Math.min(t.est_up_net_expiry, t.est_down_net_expiry))}</span><span class="k">worse of the two expiry targets (after MM reserve)</span></div>
@@ -394,4 +395,25 @@ function sheetMatch(r) {
     <p class="mut">Reference: ${esc(m.scope)}. ${esc(m.note)}</p>${table([
       { h: "Metric", left: 1, k: "label" }, { h: "PDF median", f: x => f(x.key, x.pdf_median) }, { h: "PDF middle 50%", f: x => `${f(x.key, x.pdf_p25)} to ${f(x.key, x.pdf_p75)}` },
       { h: "This trade", f: x => `<strong>${f(x.key, x.value)}</strong>` }, { h: "", f: x => x.in_iqr ? '<span class="pos">in range</span>' : '<span class="mut">outside</span>' }], m.rows)}</section>`;
+}
+
+
+function twoSidedBlock(r) {
+  const x = r.max_two_sided;
+  if (!x) return "";
+  return `<section class="panel two-sided" style="margin-top:14px">
+    <h3>★ Max profit in both directions ${x.same_as_recommended ? '<span class="tag conf">same legs as the strategy below</span>' : '<span class="tag">alternative to the strategy below</span>'}</h3>
+    <div class="ts-grid">
+      <div><span class="k">Four legs</span>
+        <ol class="ts-legs">${x.legs_text.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>
+      <div><span class="k">Futures quantity</span>
+        <span class="v ${x.futures_qty < 0 ? "neg" : "pos"}">${x.futures_side} ${fmt(Math.abs(x.futures_qty), 0)}</span>
+        <span class="mut">${esc(x.futures_symbol || "")} at ${fmt(x.futures_price, 3)}</span></div>
+      <div><span class="k">Profit at up target ${fmt(x.up_target)} (+${pct(x.up_pct, 1)})</span><span class="v">${signed(x.up_net_expiry)}</span>
+        <span class="mut">today if hit now: ${signed(x.up_net_today)}</span></div>
+      <div><span class="k">Profit at down target ${fmt(x.down_target)} (−${pct(x.down_pct, 1)})</span><span class="v">${signed(x.down_net_expiry)}</span>
+        <span class="mut">today if hit now: ${signed(x.down_net_today)}</span></div>
+    </div>
+    <p class="mut">At expiry, after ${money(x.costs_roundtrip)} round-trip costs. Margin ${money(x.margin)}, theta ${signed(x.theta_day)}/day. ${esc(x.rule)}</p>
+  </section>`;
 }

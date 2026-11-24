@@ -67,7 +67,10 @@ async def _distcheck():
                            up_pct=round(sc / S - 1, 4) if sc and S else None, dn_pct=round(1 - sp / S, 4) if sp and S else None,
                            tgt=[round(db.get("up_target_pct") or 0, 4), round(db.get("down_target_pct") or 0, 4)],
                            band=[db.get("up_band_pct"), db.get("down_band_pct")], src=(db.get("source") or "")[:40],
-                           decision=(r.get("decision") or {}).get("decision"))
+                           decision=(r.get("decision") or {}).get("decision"),
+                           two_sided=(lambda x: x and {"legs": x["legs_text"], "fut": x["futures_qty"], "up": x["up_net_expiry"],
+                                                       "dn": x["down_net_expiry"], "same": x["same_as_recommended"],
+                                                       "dist": [round(x["up_pct"], 4), round(x["down_pct"], 4)]})(r.get("max_two_sided")))
         except Exception as e:  # noqa: BLE001
             row["exc"] = repr(e)[:160]
         log.info("DISTCHECK %s", json.dumps(row, default=str))

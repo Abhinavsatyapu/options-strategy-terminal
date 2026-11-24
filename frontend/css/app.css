@@ -120,3 +120,10 @@ details summary{cursor:pointer;color:var(--muted)}
 .fut-headline .kv{min-width:280px}
 .btnlink{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--panel-2);color:var(--text);text-decoration:none}
 .btnlink:hover{border-color:var(--signal)}
+
+.two-sided{border:2px solid var(--signal);background:color-mix(in srgb, var(--signal) 7%, transparent)}
+.two-sided h3{margin-top:0}
+.ts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;align-items:start}
+.ts-grid .k{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.ts-grid .v{display:block;font:600 24px/1.15 var(--fc)}
+.ts-legs{margin:0;padding-left:18px;font-variant-numeric:tabular-nums;line-height:1.6}

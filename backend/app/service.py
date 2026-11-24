@@ -123,6 +123,41 @@ def _config_summary(name, label, legs, hr, ev, S, em, capital, hedge_available):
             "score_formula": "(min(up,down expiry net) + 0.5 × worst P&L within ±2σ at expiry) / capital required × 100"}
 
 
+def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
+    """Among the PDF-valid candidates (same distance band, theta and financing rules), the one whose SMALLER target
+    profit is largest: net P&L at the up target and at the down target, at expiry, after round-trip costs — i.e. the
+    most profit available in both directions. Sized and hedged exactly like the main strategy."""
+    out = None
+    for c in cands[:scan]:
+        if not (c["metrics"].get("theta_positive") and c["metrics"].get("pdf_financing_ok")):
+            continue
+        try:
+            n_c = int(opts.get("debit_contracts") or S_.size_candidate(c, S, p))
+            legs_c, h_c, hr_c, ev_c = S_.finalize(c, n_c, S, T, p, inst, fut_px)
+        except Exception:  # noqa: BLE001
+            continue
+        tg, cost = ev_c["targets"], (ev_c.get("fees") or {}).get("total_roundtrip_est", 0)
+        up, dn = tg["est_up_net_expiry"] - cost, tg["est_down_net_expiry"] - cost
+        key = (min(up, dn), up + dn)
+        if out is None or key > out["_key"]:
+            sc = next(l.strike for l in legs_c if l.kind == "C" and l.qty < 0)
+            sp = next(l.strike for l in legs_c if l.kind == "P" and l.qty < 0)
+            out = {"_key": key, "legs": legs_to_dict(legs_c),
+                   "legs_text": [f"{'BUY' if l.qty > 0 else 'SELL'} {abs(l.contracts):g} × {l.strike:g}{l.kind}" for l in legs_c],
+                   "futures_qty": h_c.qty, "futures_side": "SHORT" if h_c.qty < 0 else "LONG", "futures_symbol": (inst or {}).get("symbol"),
+                   "futures_price": fut_px, "up_target": tg.get("up_target"), "down_target": tg.get("down_target"),
+                   "up_net_expiry": round(up), "down_net_expiry": round(dn),
+                   "up_net_today": round(tg["est_up_net_today"] - cost), "down_net_today": round(tg["est_down_net_today"] - cost),
+                   "min_side": round(min(up, dn)), "costs_roundtrip": round(cost), "margin": (ev_c.get("margin") or {}).get("total"),
+                   "theta_day": ev_c["greeks"]["net"]["theta"], "up_pct": sc / S - 1, "down_pct": 1 - sp / S,
+                   "same_as_recommended": {(l.kind, l.strike) for l in legs_c} == {(l.kind, l.strike) for l in best["legs"]}}
+    if out:
+        out.pop("_key")
+        out["rule"] = ("Highest guaranteed-side profit: the larger of the two smaller target profits (up and down, at expiry, "
+                       "after round-trip costs), among candidates that meet the PDF rules (distance band, theta > 0, credit finances debit).")
+    return out
+
+
 async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     m = await gather_market(symbol, expiry)
     S = m["chain_spot"]
@@ -171,6 +206,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     n = int(opts.get("debit_contracts") or S_.size_candidate(best, S, p))
     legs, h, hr, ev = S_.finalize(best, n, S, T, p, inst, fut_px)
     em = ana["expected_move"]["iv_1sigma"] or S * 0.05
+    two_sided = max_two_sided(cands, best, S, T, p, inst, fut_px, opts)
     why = S_.explain(best, legs, hr, S, T, em, ana["atm_iv"] or 0, n, p)
     checks = strategy_checks(legs, h, ev, p.capital, bool(inst), m["events"]["events"], expiry, not ch["realtime"])
     if not m["events"]["available"]:
@@ -311,6 +347,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     report["capital_utilisation"] = ev["margin"]["total"] / p.capital if p.capital else None
     report["ticker_profile"] = prof
     report["distance_bands"] = {k: v for k, v in bands.items()}
+    report["max_two_sided"] = two_sided
     # how the final, sized trade compares with the sheet
     fm = pdf_profile.metrics_for(legs, hr["qty"], S, T, p.capital, p)
     dist, per = pdf_profile.distance(fm, ref)

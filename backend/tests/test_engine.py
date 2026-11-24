@@ -195,3 +195,24 @@ def test_stale_chain_repriced_to_live_spot():
     assert info["applied"] and abs(info["chain_underlying"] - 100) < 0.5
     c95 = next(x for x in q if x["kind"] == "C" and x["strike"] == 95)
     assert c95["repriced"] and abs(c95["mid"] - B.price("C", 93, 95, T, c95["iv"], 0.04)) < 1e-3
+
+
+def test_max_two_sided_picks_best_smaller_side():
+    from app.engine import strategy as S_
+    from app.engine.portfolio import Params
+    from app import service
+    S, T = 100.0, 4 / 365
+    q = synth_chain(S, 0.9, T, 1.0, 0.1, 1)
+    win, _ = service.distance_window("ZZZZ", 0.9 * T ** 0.5, T)
+    p = Params(capital=15000)
+    c, err = S_.enumerate_candidates(q, S, T, p, "BULL", bands=win)
+    assert c, err
+    r = service.max_two_sided(c, c[0], S, T, p, None, S, {})
+    assert r and len(r["legs"]) == 4 and r["futures_qty"] != 0
+    assert r["min_side"] == min(r["up_net_expiry"], r["down_net_expiry"])
+    for cand in c[:60]:  # nothing PDF-valid beats it on the smaller side
+        if cand["metrics"]["theta_positive"] and cand["metrics"]["pdf_financing_ok"]:
+            n = S_.size_candidate(cand, S, p)
+            _, _, _, ev = S_.finalize(cand, n, S, T, p, None, S)
+            cost = ev["fees"]["total_roundtrip_est"]
+            assert min(ev["targets"]["est_up_net_expiry"], ev["targets"]["est_down_net_expiry"]) - cost <= r["min_side"] + 1
