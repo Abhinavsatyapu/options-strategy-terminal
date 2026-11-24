@@ -127,3 +127,10 @@ details summary{cursor:pointer;color:var(--muted)}
 .ts-grid .k{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
 .ts-grid .v{display:block;font:600 24px/1.15 var(--fc)}
 .ts-legs{margin:0;padding-left:18px;font-variant-numeric:tabular-nums;line-height:1.6}
+
+.best-card{border:2px solid var(--signal);background:color-mix(in srgb, var(--signal) 7%, var(--panel))}
+.best-card h3{margin-top:0}
+.compare-table tr.best-row td{background:color-mix(in srgb, var(--signal) 16%, var(--panel));font-weight:600}
+.compare-table tr.best-row td:first-child{box-shadow:inset 4px 0 0 var(--signal)}
+.compare-table th:first-child,.compare-table td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);min-width:120px}
+.compare-table tr.best-row td:first-child{background:color-mix(in srgb, var(--signal) 22%, var(--panel))}

@@ -76,9 +76,9 @@ function every(fn, sec) {
 }
 function clearTimers() { OSIT.timers.forEach(clearInterval); OSIT.timers = []; }
 
-function table(cols, rows, cls = "") {
+function table(cols, rows, cls = "", rowCls = null) {
   return `<div class="tablewrap"><table class="${cls}"><thead><tr>${cols.map(c => `<th class="${c.left ? "left" : ""}">${c.h}</th>`).join("")}</tr></thead>
-  <tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${c.left ? "left" : ""}">${c.f ? c.f(r) : esc(r[c.k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  <tbody>${rows.map(r => `<tr class="${rowCls ? rowCls(r) : ""}">${cols.map(c => `<td class="${c.left ? "left" : ""}">${c.f ? c.f(r) : esc(r[c.k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 function saveOpts() { localStorage.setItem("osit.opts", JSON.stringify(OSIT.state.opts)); }
