@@ -22,6 +22,31 @@ ADOPTED = {"hedge_factor": 0.96, "variant": "A", "exit": "unwind at short-strike
 PROFILES = _json.loads((_Path(__file__).parent / "data" / "ticker_profiles.json").read_text())
 
 
+# Short-strike distances, % of price, measured from the PDF's 79 rows (up/dn ÷ entry price): middle 50% and median.
+PDF_DIST = {"up": (0.057, 0.0681, 0.0854), "down": (0.0508, 0.0643, 0.0789)}
+
+
+def distance_window(symbol, em_frac):
+    """Where the two short strikes go. PDF-extracted: the sheet places them by % of price, 5.7-8.5% up and 5.1-7.9% down
+    (medians 6.8% / 6.4%), at 2-9 DTE. A ticker the sheet traded >=3 times uses its own median and range.
+    Returns (window for the candidate search, bands for the report)."""
+    prof = PROFILES.get(symbol) or {}
+    if (prof.get("rows") or 0) >= 3:
+        up_mid, dn_mid = prof["up_pct"], prof["down_pct"]
+        up_hi = max(prof["up_range"][1], 1.25 * up_mid)
+        dn_hi = max(prof["down_range"][1], 1.25 * dn_mid)
+        src = f"{symbol}: the PDF's own {prof['rows']} trades (median {up_mid:.1%} up / {dn_mid:.1%} down)"
+    else:
+        (_, up_mid, up_hi), (_, dn_mid, dn_hi) = PDF_DIST["up"], PDF_DIST["down"]
+        src = "all 79 PDF trades (median 6.8% up / 6.4% down; middle half 5.7–8.5% / 5.1–7.9%)"
+    win = {"up": (0.85 * up_mid, up_hi), "down": (0.85 * dn_mid, dn_hi), "up_mid": up_mid, "down_mid": dn_mid}
+    bands = {"source": src, "up_target_pct": up_mid, "down_target_pct": dn_mid,
+             "up_band_pct": [round(x, 4) for x in win["up"]], "down_band_pct": [round(x, 4) for x in win["down"]],
+             "up_sigma": up_mid / em_frac if em_frac else None, "down_sigma": dn_mid / em_frac if em_frac else None,
+             "rule": "PDF-extracted: short strikes placed by % of price, as in the sheet"}
+    return win, bands
+
+
 def years_to_expiry(expiry: str, now: datetime | None = None) -> float:
     now = now or datetime.now(timezone.utc)
     y, m, d = map(int, expiry.split("-"))

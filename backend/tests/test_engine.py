@@ -158,3 +158,26 @@ def test_hl_cold_start_uses_live_book_when_metadata_rate_limited(monkeypatch):
         raise perps.ProviderError("empty book")
     monkeypatch.setattr(perps, "hl_book", nobook)
     assert asyncio.run(perps.hyperliquid("ZZTEST")) == []
+
+
+def test_distance_window_uses_pdf_percent():
+    from app import service
+    win, bands = service.distance_window("CRCL", 0.10)
+    assert abs(win["up_mid"] - 0.0681) < 1e-9 and abs(win["down_mid"] - 0.0751) < 1e-9
+    assert win["up"][0] >= 0.85 * 0.0681 - 1e-9
+    win2, _ = service.distance_window("AAPL", 0.027)  # no PDF history: all-trade medians, not sigma
+    assert abs(win2["up_mid"] - 0.0681) < 1e-9 and abs(win2["down_mid"] - 0.0643) < 1e-9
+
+
+def test_generator_places_short_strikes_near_pdf_distance():
+    from app.engine import strategy as S_
+    from app.engine.portfolio import Params
+    from app import service
+    S, T = 100.0, 4 / 365
+    q = synth_chain(S, 0.9, T, 1.0, 0.1, 1)
+    win, _ = service.distance_window("ZZZZ", 0.9 * (T ** 0.5))
+    c, err = S_.enumerate_candidates(q, S, T, Params(), "BULL", bands=win)
+    assert c, err
+    sc = next(l.strike for l in c[0]["legs"] if l.kind == "C" and l.qty < 0)
+    sp = next(l.strike for l in c[0]["legs"] if l.kind == "P" and l.qty < 0)
+    assert 0.057 <= sc / S - 1 <= 0.086 and 0.054 <= 1 - sp / S <= 0.08, (sc, sp)
