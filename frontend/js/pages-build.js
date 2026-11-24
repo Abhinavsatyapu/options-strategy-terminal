@@ -162,6 +162,6 @@ OSIT.pages.compare = {
       { h: "Worst week", f: x => x.backtest ? signed(x.backtest.worst) : "" },
       { h: "Forecast error at target", f: x => x.backtest && x.backtest.prediction_error != null ? money(x.backtest.prediction_error) : "" },
       { h: "This ticker (52 wk)", f: x => x.backtest && x.backtest.ticker_total != null ? signed(x.backtest.ticker_total) : "" }], c)}
-      <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p>★ <strong>Adopted strategy:</strong> ${esc((c.find(x => x.id === r.recommended) || {}).adopted_note || "")} Chosen from the 52-week backtest (14 tickers): best risk-adjusted result inside the 95–98% hedge range. D2 earned more in a rising market but had the deepest single-week loss; C lost money in every run.</p></section>`;
+      <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p>★ <strong>Adopted strategy:</strong> ${esc((c.find(x => x.id === r.recommended) || {}).adopted_note || "")} Backtest figures are model-priced (real stock prices, modelled option prices) and re-run at each restart; they swing with the implied-vs-realised volatility input, so treat them as a rough check, not proof.</p></section>`;
   },
 };
