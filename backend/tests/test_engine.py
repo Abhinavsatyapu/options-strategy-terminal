@@ -160,13 +160,14 @@ def test_hl_cold_start_uses_live_book_when_metadata_rate_limited(monkeypatch):
     assert asyncio.run(perps.hyperliquid("ZZTEST")) == []
 
 
-def test_distance_window_uses_pdf_percent():
+def test_distance_window_follows_pdf_fit_by_dte():
     from app import service
-    win, bands = service.distance_window("CRCL", 0.10)
-    assert abs(win["up_mid"] - 0.0681) < 1e-9 and abs(win["down_mid"] - 0.0751) < 1e-9
-    assert win["up"][0] >= 0.85 * 0.0681 - 1e-9
-    win2, _ = service.distance_window("AAPL", 0.027)  # no PDF history: all-trade medians, not sigma
-    assert abs(win2["up_mid"] - 0.0681) < 1e-9 and abs(win2["down_mid"] - 0.0643) < 1e-9
+    w3, _ = service.distance_window("AAPL", 0.03, 3 / 365)   # no PDF history: the all-trade fit
+    w7, _ = service.distance_window("AAPL", 0.05, 7 / 365)
+    assert abs(w3["up_mid"] - (0.0326 + 0.0165 * 3 ** 0.5)) < 1e-9 and abs(w7["down_mid"] - (0.0384 + 0.0123 * 7 ** 0.5)) < 1e-9
+    assert w7["up_mid"] > w3["up_mid"]                      # longer expiry -> wider, as in the sheet
+    wc, _ = service.distance_window("CRCL", 0.1, 4 / 365)    # ticker factor applied
+    assert abs(wc["down_mid"] - 1.146 * (0.0384 + 0.0123 * 2)) < 1e-9
 
 
 def test_generator_places_short_strikes_near_pdf_distance():
@@ -175,12 +176,12 @@ def test_generator_places_short_strikes_near_pdf_distance():
     from app import service
     S, T = 100.0, 4 / 365
     q = synth_chain(S, 0.9, T, 1.0, 0.1, 1)
-    win, _ = service.distance_window("ZZZZ", 0.9 * (T ** 0.5))
+    win, _ = service.distance_window("ZZZZ", 0.9 * (T ** 0.5), T)
     c, err = S_.enumerate_candidates(q, S, T, Params(), "BULL", bands=win)
     assert c, err
     sc = next(l.strike for l in c[0]["legs"] if l.kind == "C" and l.qty < 0)
     sp = next(l.strike for l in c[0]["legs"] if l.kind == "P" and l.qty < 0)
-    assert 0.057 <= sc / S - 1 <= 0.086 and 0.054 <= 1 - sp / S <= 0.08, (sc, sp)
+    assert 0.054 <= sc / S - 1 <= 0.085 and 0.052 <= 1 - sp / S <= 0.08, (sc, sp)
 
 
 def test_stale_chain_repriced_to_live_spot():

@@ -22,28 +22,29 @@ ADOPTED = {"hedge_factor": 0.96, "variant": "A", "exit": "unwind at short-strike
 PROFILES = _json.loads((_Path(__file__).parent / "data" / "ticker_profiles.json").read_text())
 
 
-# Short-strike distances, % of price, measured from the PDF's 79 rows (up/dn ÷ entry price): middle 50% and median.
-PDF_DIST = {"up": (0.057, 0.0681, 0.0854), "down": (0.0508, 0.0643, 0.0789)}
+# Short-strike distance rule, fitted on the PDF's 79 rows (distance ÷ entry price vs days to expiry; corr 0.55 with sqrt(DTE)):
+#   up = 3.26% + 1.65%·sqrt(DTE)   down = 3.84% + 1.23%·sqrt(DTE)   (3d: 6.1%/6.0%, 7d: 7.6%/7.1%)
+# A ticker the sheet traded >=3 times scales that by its own median ratio (actual / fitted).
+PDF_DIST_FIT = {"up": (0.0326, 0.0165), "down": (0.0384, 0.0123)}
+PDF_DIST_MULT = {"BE": (1.114, 1.076), "CRCL": (1.038, 1.146), "CRWV": (0.856, 1.192), "HOOD": (0.973, 0.788),
+                 "MSTR": (0.653, 0.708), "NBIS": (1.298, 1.076), "PLTR": (0.746, 0.972), "SPCX": (0.814, 0.793)}
 
 
-def distance_window(symbol, em_frac):
-    """Where the two short strikes go. PDF-extracted: the sheet places them by % of price, 5.7-8.5% up and 5.1-7.9% down
-    (medians 6.8% / 6.4%), at 2-9 DTE. A ticker the sheet traded >=3 times uses its own median and range.
+def distance_window(symbol, em_frac, T):
+    """Where the two short strikes go: % of price by days to expiry, as fitted on the PDF (see above).
     Returns (window for the candidate search, bands for the report)."""
-    prof = PROFILES.get(symbol) or {}
-    if (prof.get("rows") or 0) >= 3:
-        up_mid, dn_mid = prof["up_pct"], prof["down_pct"]
-        up_hi = max(prof["up_range"][1], 1.25 * up_mid)
-        dn_hi = max(prof["down_range"][1], 1.25 * dn_mid)
-        src = f"{symbol}: the PDF's own {prof['rows']} trades (median {up_mid:.1%} up / {dn_mid:.1%} down)"
-    else:
-        (_, up_mid, up_hi), (_, dn_mid, dn_hi) = PDF_DIST["up"], PDF_DIST["down"]
-        src = "all 79 PDF trades (median 6.8% up / 6.4% down; middle half 5.7–8.5% / 5.1–7.9%)"
-    win = {"up": (0.85 * up_mid, up_hi), "down": (0.85 * dn_mid, dn_hi), "up_mid": up_mid, "down_mid": dn_mid}
-    bands = {"source": src, "up_target_pct": up_mid, "down_target_pct": dn_mid,
+    dte = max(1.0, T * 365)
+    up_mid = PDF_DIST_FIT["up"][0] + PDF_DIST_FIT["up"][1] * math.sqrt(dte)
+    dn_mid = PDF_DIST_FIT["down"][0] + PDF_DIST_FIT["down"][1] * math.sqrt(dte)
+    mu, md = PDF_DIST_MULT.get((symbol or "").upper(), (1.0, 1.0))
+    up_mid, dn_mid = up_mid * mu, dn_mid * md
+    src = (f"{symbol}: PDF fit for {dte:.1f} days × this ticker's own factor ({mu:.2f} up / {md:.2f} down)"
+           if (symbol or "").upper() in PDF_DIST_MULT else f"PDF fit for {dte:.1f} days to expiry (all 79 trades)")
+    win = {"up": (0.85 * up_mid, 1.25 * up_mid), "down": (0.85 * dn_mid, 1.25 * dn_mid), "up_mid": up_mid, "down_mid": dn_mid}
+    bands = {"source": src, "dte": round(dte, 1), "up_target_pct": up_mid, "down_target_pct": dn_mid,
              "up_band_pct": [round(x, 4) for x in win["up"]], "down_band_pct": [round(x, 4) for x in win["down"]],
              "up_sigma": up_mid / em_frac if em_frac else None, "down_sigma": dn_mid / em_frac if em_frac else None,
-             "rule": "PDF-extracted: short strikes placed by % of price, as in the sheet"}
+             "rule": "PDF-extracted: short strikes by % of price, wider for longer expiries (fitted on the sheet's 79 trades)"}
     return win, bands
 
 
@@ -140,7 +141,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     atm_iv = ana["atm_iv"] or 0.5
     em_frac = atm_iv * math.sqrt(T)
     rm = ref["metrics"]
-    win, bands = distance_window(m["symbol"], em_frac)
+    win, bands = distance_window(m["symbol"], em_frac, T)
     # Follow the sheet's direction for a ticker it traded consistently (>=75% one form, >=3 rows)
     forced_by_sheet = None
     if direction == "auto" and (ref.get("ticker_rows") or 0) >= 3 and ref.get("ticker_bull_share") is not None:
@@ -194,7 +195,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             for e in near:
                 T2 = years_to_expiry(e)
                 ch2 = await market.chain(m["symbol"], e, S, T2)
-                c2, _ = S_.enumerate_candidates(ch2["quotes"], S, T2, p, direction, sigma_range=sig, bands=win, ref=ref)
+                c2, _ = S_.enumerate_candidates(ch2["quotes"], S, T2, p, direction, sigma_range=sig, bands=distance_window(m["symbol"], atm_iv * math.sqrt(T2), T2)[0], ref=ref)
                 if c2 and c2[0]["metrics"]["theta_positive"]:
                     report_suggestion = {"expiry": e, "theta": c2[0]["metrics"]["theta_unit"] * S_.size_candidate(c2[0], S, p),
                                          "legs": [f"{'+' if l.qty > 0 else '−'}{abs(l.contracts):g} {l.strike:g}{l.kind}" for l in c2[0]["legs"]]}
@@ -327,7 +328,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         report["why"]["pdf_ticker_history"] = (
             f"The PDF traded {m['symbol']} {prof['rows']} times ({prof['bull_rows']} bull / {prof['bear_rows']} bear form) with median up/down distances "
             f"{prof['up_pct']:.1%} / {prof['down_pct']:.1%}, basket distance {prof['basket_distance']:g}, MM reserve {prof['mm_reserve']:g}, investment ≈ ${prof['investment'] or 0:,.0f}. "
-            f"This setup: {best['direction'].lower()} form, distances {t['up_distance'] / S:.1%} / {t['down_distance'] / S:.1%} (set by today's IV). "
+            f"This setup: {best['direction'].lower()} form, distances {t['up_distance'] / S:.1%} / {t['down_distance'] / S:.1%} (PDF target {bands['up_target_pct']:.1%} / {bands['down_target_pct']:.1%} for {bands['dte']:g} days). "
             + ("Direction matches the PDF's history for this ticker." if (best['direction'] == 'BULL') == (prof['bull_rows'] >= prof['bear_rows'])
                else "Direction differs from the PDF's usual form for this ticker — review before trading."))
     else:

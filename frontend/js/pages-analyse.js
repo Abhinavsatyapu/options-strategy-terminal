@@ -168,7 +168,7 @@ function renderReport() {
   </div>
   <section class="panel" style="margin-top:14px"><h3>Payoff</h3><div id="repChart"></div></section>
   ${marketBlock(r)}
-  <section class="panel" style="margin-top:14px"><h3>B. Selected four-leg strategy</h3>${legsTable(r.legs)}
+  <section class="panel" style="margin-top:14px"><h3>B. Selected four-leg strategy</h3>${(() => { const db = r.distance_bands || {}, S = r.futures_price - r.basis, sc = (r.legs || []).find(l => l.kind === "C" && l.qty < 0), sp = (r.legs || []).find(l => l.kind === "P" && l.qty < 0); return db.up_target_pct && sc && sp ? `<p class="mut">Short strikes: call ${fmt(sc.strike)} is <strong>${pct(sc.strike / S - 1, 1)}</strong> above, put ${fmt(sp.strike)} is <strong>${pct(1 - sp.strike / S, 1)}</strong> below the price. PDF target for ${db.dte} days: ${pct(db.up_target_pct, 1)} / ${pct(db.down_target_pct, 1)} (${esc(db.source)}).</p>` : ""; })()}${legsTable(r.legs)}
     <p>Net premium at mid ${signed(ev.net_premium_mid)} (${ev.net_premium_mid >= 0 ? "credit" : "debit"}); at bid/ask ${signed(ev.net_premium_natural)}.</p>
     <ul class="why">${Object.entries(r.why).map(([k, v]) => `<li><strong>${esc(k)}</strong>: ${esc(v)}</li>`).join("")}</ul></section>
   ${sheetMatch(r)}

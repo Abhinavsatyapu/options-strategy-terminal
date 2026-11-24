@@ -160,7 +160,7 @@ def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf"):
     rm = ref["metrics"]
     if dist == "pdf":  # live rule: short strikes by % of price from the PDF (per ticker where it has >=3 trades)
         from .service import distance_window
-        win, _ = distance_window(symbol or "", em_frac)
+        win, _ = distance_window(symbol or "", em_frac, T)
     else:  # previous rule, kept for comparison: 0.5-1.25 sigma of the move to expiry
         win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
                "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}

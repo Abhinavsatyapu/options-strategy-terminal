@@ -54,7 +54,7 @@ RULEBOOK = {
         ("Basket distance", "≈ 1.2% of price, rounded to a round number.", "median 1.24%"),
     ],
     "interpretation": [
-        ("Target distance", "Short strikes at the sheet's distance in volatility terms: up ≈ 0.82σ, down ≈ 0.73σ of the move to expiry (per ticker where the PDF has ≥3 rows), so the rule carries to any ticker and IV level."),
+        ("Target distance", "Short strikes by % of price, wider for longer expiries, fitted on the sheet's 79 trades: up = 3.26% + 1.65%·√DTE, down = 3.84% + 1.23%·√DTE (3 days ≈ 6.1%/6.0%, 7 days ≈ 7.6%/7.1%), times the ticker's own factor where the PDF traded it ≥3 times."),
         ("Leg choice", "Among valid candidates, pick the one closest to the sheet's reference profile: target distances, target P&L, today balance, theta, vega, gamma, net delta, financing, size."),
         ("Bull vs bear", "Follow the sheet's form for a ticker it traded ≥75% one way (HOOD: 8/8 bull); otherwise build both and keep the better sheet match."),
         ("Debit long strike", "Listed strike nearest spot (sheet median +0.3% OTM)."),

@@ -44,7 +44,7 @@ async def _distcheck():
                 try:  # what the chain holds inside the PDF distance bands
                     S0 = (await market.spot(sym))["price"]
                     ch = await market.chain(sym, ex["default"], S0, service.years_to_expiry(ex["default"]))
-                    win, _ = service.distance_window(sym, 0.5)
+                    win, _ = service.distance_window(sym, 0.5, service.years_to_expiry(ex["default"]))
                     def side(kind, lo, hi):
                         qs = [q for q in ch["quotes"] if q["kind"] == kind and lo <= abs(q["strike"] / S0 - 1) <= hi
                               and ((q["strike"] > S0) == (kind == "C"))]
