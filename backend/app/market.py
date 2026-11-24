@@ -1,5 +1,6 @@
 """Provider orchestration: tries providers in order, records which one served each dataset and why others failed."""
 from __future__ import annotations
+import math
 from datetime import date, datetime, timezone, timedelta
 from .config import settings
 from .providers import alphavantage as av, alpaca, marketdata, cboe, tradier, yahoo, perps, eulerpool
@@ -131,13 +132,47 @@ async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
         q["issues"] = iss
         q["stale"] = any(i.startswith("stale") for i in iss)
         q["usable"] = all(i.startswith(("stale", "warn")) for i in iss)  # stale and wide-but-cheap are flagged, not dropped
+    repriced = _reprice_stale(quotes, spot, T, r) if delayed and quotes and all(q.get("stale") for q in quotes) else None
     strikes = sorted({q["strike"] for q in quotes})
     missing = [k for k in strikes if not any(q["strike"] == k and q["kind"] == "C" for q in quotes)
                or not any(q["strike"] == k and q["kind"] == "P" for q in quotes)]
     return {"symbol": symbol.upper(), "expiry": expiry, "provider": c["provider"], "realtime": c["realtime"],
             "delay_minutes": c.get("delay_minutes"), "fetched_at": c["fetched_at"], "as_of": c.get("as_of"),
             "quotes": sorted(quotes, key=lambda q: (q["strike"], q["kind"])), "strikes": strikes,
-            "strikes_missing_a_side": missing, "fallback_errors": c.get("fallback_errors")}
+            "strikes_missing_a_side": missing, "fallback_errors": c.get("fallback_errors"), "repriced": repriced}
+
+
+def _reprice_stale(quotes, spot, T, r):
+    """A stale (last-close) chain belongs to the stock price at that close. If the stock has moved since, prices at the
+    old level make strike/P&L maths meaningless. Infer the snapshot's underlying from put-call parity; if it differs
+    from the live price by >0.75%, re-price every contract with ITS OWN quoted IV at the live price, keeping its quoted
+    bid/ask width. Marked `repriced` (model estimate, not a quote); the quotes stay stale, so the decision stays NO TRADE."""
+    import statistics
+    by = {}
+    for q in quotes:
+        if q.get("mid") and q["mid"] > 0:
+            by.setdefault(q["strike"], {})[q["kind"]] = q["mid"]
+    ks = sorted([k for k, v in by.items() if "C" in v and "P" in v], key=lambda k: abs(k - spot))[:6]
+    if len(ks) < 2 or T <= 0:
+        return None
+    s_chain = statistics.median(by[k]["C"] - by[k]["P"] + k * math.exp(-r * T) for k in ks)
+    if s_chain <= 0 or abs(spot / s_chain - 1) <= 0.0075:
+        return {"chain_underlying": round(s_chain, 2), "applied": False}
+    n = 0
+    for q in quotes:
+        if not q.get("iv"):
+            continue
+        half = max(0.0, ((q.get("ask") or 0) - (q.get("bid") or 0)) / 2)
+        m = bs.price(q["kind"], spot, q["strike"], T, q["iv"], r)
+        q["quoted_bid"], q["quoted_ask"] = q.get("bid"), q.get("ask")
+        q["bid"], q["ask"], q["mid"] = round(max(0.0, m - half), 4), round(m + half, 4), round(m, 4)
+        q["repriced"] = True
+        n += 1
+    return {"chain_underlying": round(s_chain, 2), "live": round(spot, 2), "move_pct": round(spot / s_chain - 1, 4),
+            "applied": True, "contracts": n,
+            "note": f"Last-close quotes belonged to an underlying of ~{s_chain:.2f}; the price is now {spot:.2f} "
+                    f"({spot / s_chain - 1:+.1%}). Prices re-modelled from each contract's own quoted IV at the live price — "
+                    "estimates for planning only, not tradeable quotes."}
 
 
 async def spot(symbol: str) -> dict:

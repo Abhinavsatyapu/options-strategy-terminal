@@ -157,7 +157,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     fut_px = (inst or {}).get("price") or (inst or {}).get("mark") or S
     base = {"symbol": m["symbol"], "expiry": expiry, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "data": {"spot": m["spot"], "chain_provider": ch["provider"], "chain_realtime": ch["realtime"],
-                     "chain_delay_minutes": ch["delay_minutes"], "chain_fetched_at": ch["fetched_at"], "chain_as_of": ch.get("as_of"),
+                     "chain_delay_minutes": ch["delay_minutes"], "chain_fetched_at": ch["fetched_at"], "chain_as_of": ch.get("as_of"), "chain_repriced": ch.get("repriced"),
                      "chain_spot": S, "daily_provider": m["bars"]["provider"], "fallback_errors": ch.get("fallback_errors"),
                      "events": m["events"], "stale_quotes": sum(1 for q in quotes if q.get("stale")),
                      "unusable_quotes": sum(1 for q in quotes if not q.get("usable")), "quotes": len(quotes)},
@@ -181,6 +181,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             checks.append({"level": "warn", "code": "PERP_GAP", "message": f"Hyperliquid perp {sq['price']:.2f} is {gap:+.1%} from the stock's last price {sq['stock_price']:.2f} ({sq.get('stock_provider')}). Option quotes reflect the stock; expect the gap to close at the open."})
     stale_legs = [f"{l.strike:g}{l.kind}" for l in legs for q in quotes if q.get("contract") == l.contract and q.get("stale")]
     if stale_legs:
+        if (ch.get("repriced") or {}).get("applied"):
+            checks.append({"level": "warn", "code": "REPRICED", "message": ch["repriced"]["note"]})
         checks.append({"level": "warn", "code": "STALE", "message": f"Stale quotes on {', '.join(stale_legs)} (market closed or illiquid) — prices not executable now."})
     # If the chosen expiry cannot collect theta, look for the nearest expiry that can (same rules)
     if ev["greeks"]["net"]["theta"] <= 0 and not opts.get("_no_scan"):

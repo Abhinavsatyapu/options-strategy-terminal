@@ -181,3 +181,16 @@ def test_generator_places_short_strikes_near_pdf_distance():
     sc = next(l.strike for l in c[0]["legs"] if l.kind == "C" and l.qty < 0)
     sp = next(l.strike for l in c[0]["legs"] if l.kind == "P" and l.qty < 0)
     assert 0.057 <= sc / S - 1 <= 0.086 and 0.054 <= 1 - sp / S <= 0.08, (sc, sp)
+
+
+def test_stale_chain_repriced_to_live_spot():
+    from app.market import _reprice_stale
+    from app.engine import bs as B
+    T = 4 / 365
+    q = synth_chain(100, 0.7, T, 1.0, 0.1, 1)
+    for x in q:
+        x["stale"] = True
+    info = _reprice_stale(q, 93.0, T, 0.04)  # stock fell 7% since the snapshot
+    assert info["applied"] and abs(info["chain_underlying"] - 100) < 0.5
+    c95 = next(x for x in q if x["kind"] == "C" and x["strike"] == 95)
+    assert c95["repriced"] and abs(c95["mid"] - B.price("C", 93, 95, T, c95["iv"], 0.04)) < 1e-3
