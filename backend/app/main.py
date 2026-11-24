@@ -27,11 +27,47 @@ async def _startup():
     asyncio.create_task(_model_backtest_boot())
 
 
+DIST_TICKERS = ("CRCL", "HOOD", "NBIS", "PLTR", "BE", "CRWV", "MSTR", "AMD", "INTC", "AAPL", "NVDA", "TSLA", "META", "COIN")
+
+
+async def _distcheck():
+    """Log, per ticker, where the generator put the short strikes vs the PDF target distance."""
+    import json, logging
+    log = logging.getLogger("uvicorn.error")
+    for sym in DIST_TICKERS:
+        row = {"t": sym}
+        try:
+            ex = await market.expirations(sym)
+            r = await service.generate(sym, ex["default"], {})
+            if r.get("error"):
+                row["error"] = str(r["error"])[:160]
+            else:
+                S = (r.get("futures_price") or 0) - (r.get("basis") or 0)
+                legs = r.get("legs") or []
+                shorts = [l for l in legs if l.get("qty", 0) < 0]
+                sc = next((l["strike"] for l in shorts if l["kind"] == "C"), None)
+                sp = next((l["strike"] for l in shorts if l["kind"] == "P"), None)
+                db = r.get("distance_bands") or {}
+                row.update(exp=ex["default"], S=round(S, 2), sigma_pct=round(db["up_target_pct"] / db["up_sigma"], 4) if db.get("up_sigma") else None,
+                           legs=[f"{'+' if l['qty'] > 0 else '-'}{l['strike']:g}{l['kind']}" for l in legs],
+                           up_pct=round(sc / S - 1, 4) if sc and S else None, dn_pct=round(1 - sp / S, 4) if sp and S else None,
+                           tgt=[round(db.get("up_target_pct") or 0, 4), round(db.get("down_target_pct") or 0, 4)],
+                           band=[db.get("up_band_pct"), db.get("down_band_pct")], src=(db.get("source") or "")[:40],
+                           decision=(r.get("decision") or {}).get("decision"))
+        except Exception as e:  # noqa: BLE001
+            row["exc"] = repr(e)[:160]
+        log.info("DISTCHECK %s", json.dumps(row, default=str))
+
+
 async def _selftest_loop():
     """Self-check at startup and every 30 minutes, so the logs always show current health (read by the scheduled check)."""
     while True:
         try:
             await _selftest()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            await _distcheck()
         except Exception:  # noqa: BLE001
             pass
         await asyncio.sleep(1800)

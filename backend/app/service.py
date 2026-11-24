@@ -111,14 +111,11 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     sig = opts.get("sigma_range") or PDF["target_sigma_range"]["value"]
     from . import pdf_profile
     ref = pdf_profile.reference(m["symbol"])
-    # Target distances in σ of the move to expiry (sheet: up 0.82σ, down 0.73σ median), window 0.5σ–1.25σ
+    # Short-strike distances by % of price, as in the PDF (per ticker where it has >=3 trades) — see distance_window()
     atm_iv = ana["atm_iv"] or 0.5
     em_frac = atm_iv * math.sqrt(T)
     rm = ref["metrics"]
-    win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
-           "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
-    bands = {"up_sigma": rm["up_sigma"]["median"], "down_sigma": rm["down_sigma"]["median"], "source": ref["scope"],
-             "up_target_pct": win["up_mid"], "down_target_pct": win["down_mid"]}
+    win, bands = distance_window(m["symbol"], em_frac)
     # Follow the sheet's direction for a ticker it traded consistently (>=75% one form, >=3 rows)
     forced_by_sheet = None
     if direction == "auto" and (ref.get("ticker_rows") or 0) >= 3 and ref.get("ticker_bull_share") is not None:
@@ -170,9 +167,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             for e in near:
                 T2 = years_to_expiry(e)
                 ch2 = await market.chain(m["symbol"], e, S, T2)
-                c2, _ = S_.enumerate_candidates(ch2["quotes"], S, T2, p, direction, sigma_range=sig, bands={
-                    "up": (0.5 * atm_iv * math.sqrt(T2), 1.25 * atm_iv * math.sqrt(T2)), "down": (0.5 * atm_iv * math.sqrt(T2), 1.25 * atm_iv * math.sqrt(T2)),
-                    "up_mid": rm["up_sigma"]["median"] * atm_iv * math.sqrt(T2), "down_mid": rm["down_sigma"]["median"] * atm_iv * math.sqrt(T2)}, ref=ref)
+                c2, _ = S_.enumerate_candidates(ch2["quotes"], S, T2, p, direction, sigma_range=sig, bands=win, ref=ref)
                 if c2 and c2[0]["metrics"]["theta_positive"]:
                     report_suggestion = {"expiry": e, "theta": c2[0]["metrics"]["theta_unit"] * S_.size_candidate(c2[0], S, p),
                                          "legs": [f"{'+' if l.qty > 0 else '−'}{abs(l.contracts):g} {l.strike:g}{l.kind}" for l in c2[0]["legs"]]}

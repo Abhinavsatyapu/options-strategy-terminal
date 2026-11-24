@@ -120,6 +120,13 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
                             sc["sheet_distance"] = dist
                             sc["sheet_metrics"] = per
                             sc["score"] = -dist + 0.02 * sc["score"]  # sheet match first, edge per notional as tie-break
+                        if sc:  # distance to the PDF target is the primary ranking factor
+                            dd = sgn * (dk - S) / S
+                            cd = sgn * (S - ck) / S
+                            pen = abs(dd - d_mid / S) / (d_mid / S) + abs(cd - c_mid / S) / (c_mid / S)
+                            sc["distance_penalty"] = round(pen, 4)
+                            sc["dist_pct"] = {"debit_side": round(dd, 4), "credit_side": round(cd, 4)}
+                            sc["score"] -= 3.0 * pen
                         if sc and sc["worst"] > 0:
                             out.append({"direction": d, "legs": legs, "metrics": sc})
     lo_f, hi_f = PDF["credit_finances_debit"]["value"]
