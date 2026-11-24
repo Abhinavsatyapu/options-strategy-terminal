@@ -107,7 +107,7 @@ async def _ivrv(sym, bars):
     return 1.15, None, None
 
 
-async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull"):
+async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pdf"):
     from . import synth_backtest as SB
     from .providers import yahoo
     import logging, time as _t
@@ -118,15 +118,15 @@ async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull"):
         try:
             bars = await asyncio.wait_for(yahoo.daily(sym, "2y"), 40)
             r, iv, rv = await asyncio.wait_for(_ivrv(sym, bars), 40)
-            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks, None, mode)
+            per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks, None, mode, dist)
             log.info("BTPROG %s bars=%d ivrv=%.2f trades=%d secs=%.1f", sym, len(bars), r, len(per[sym]), _t.time() - t0)
             meta[sym] = {"ivrv": round(r, 2), "iv_now": iv, "rv_now": rv, "bars": len(bars), "from": bars[0]["date"], "to": bars[-1]["date"]}
         except Exception as e:  # noqa: BLE001
             meta[sym] = {"error": (str(e) or type(e).__name__)[:120]}
             log.info("BTPROG %s error %s", sym, meta[sym]["error"])
     summ = SB.summarise(per)
-    MODEL_BT.setdefault("modes", {})[mode] = {"summary": summ, "meta": meta}
-    if mode == "bull":
+    MODEL_BT.setdefault("modes", {})[f"{mode}-{dist}"] = {"summary": summ, "meta": meta}
+    if mode == "bull" and dist == "pdf":
         SB.LAST.clear(); SB.LAST.update({"summary": summ, "meta": meta, "at": now_iso()})
     MODEL_BT.update({"mode": mode, "at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
                      "method": SB.__doc__})
@@ -159,6 +159,16 @@ async def _model_backtest_boot():
                     for t in tr if "res" in t]
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))
+        # comparison: the previous sigma-window distances on the same weeks
+        r2 = await run_model_backtest(mode=mode, dist="sigma")
+        s2 = r2["summary"]
+        for k in ("A@0.96", "A@0.95", "B@0.96", "C@0.96", "D1", "D2"):
+            for tag, ss in (("pdf", s), ("sigma", s2)):
+                o = (ss["configs"].get(k) or {}).get("overall") or {}
+                log.info("BTCMP %s %s %s", tag, k, json.dumps({x: o.get(x) for x in ("trades", "total", "avg", "win_rate", "worst", "max_drawdown", "profit_factor", "sharpe", "avg_margin", "tickers_profitable", "exits")}))
+        cmp = {sym: [((s["configs"].get("A@0.96") or {}).get("per_ticker") or {}).get(sym, {}).get("total"),
+                     ((s2["configs"].get("A@0.96") or {}).get("per_ticker") or {}).get(sym, {}).get("total")] for sym in r["trades"]}
+        log.info("BTCMPTICK pdf_vs_sigma A@0.96 %s", json.dumps(cmp))
     except Exception as e:  # noqa: BLE001
         log.info("BTERROR %s %s", e, traceback.format_exc()[-800:])
 

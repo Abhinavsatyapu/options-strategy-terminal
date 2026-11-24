@@ -153,13 +153,17 @@ def _margin(legs, fq, S, p):
         return None
 
 
-def build_configs(S, T, iv, p, ref, direction="BULL"):
+def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf"):
     """Return {config_id: (legs, direction)} for A, B, C (strikes) using the live generator on a model chain."""
     qs = synth_chain(S, iv, T)
     em_frac = iv * math.sqrt(T)
     rm = ref["metrics"]
-    win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
-           "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
+    if dist == "pdf":  # live rule: short strikes by % of price from the PDF (per ticker where it has >=3 trades)
+        from .service import distance_window
+        win, _ = distance_window(symbol or "", em_frac)
+    else:  # previous rule, kept for comparison: 0.5-1.25 sigma of the move to expiry
+        win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
+               "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
     cands, err = S_.enumerate_candidates(qs, S, T, p, direction, sigma_range=PDF["target_sigma_range"]["value"], bands=win, ref=ref)
     if not cands:
         return None, err
@@ -181,7 +185,7 @@ def _direction(mode, closes, ref):
     return "BULL"
 
 
-def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull"):
+def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", dist="pdf"):
     p = Params(r=0.04, capital=capital or 15000)
     ref = pdf_profile.reference(symbol)
     wk = _weeks(bars)
@@ -198,7 +202,7 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull"):
         exp = date.fromisoformat(bars[b_]["date"])
         T = ((exp - date.fromisoformat(bars[a]["date"])).days) / 365
         dirn = _direction(mode, closes[: a + 1], ref)
-        cfg, err = build_configs(S0, T, iv, p, ref, dirn)
+        cfg, err = build_configs(S0, T, iv, p, ref, dirn, symbol, dist)
         if not cfg:
             trades.append({"date": bars[a]["date"], "skipped": err})
             continue
