@@ -117,6 +117,7 @@ OSIT.pages.strategy = {
         <div class="field"><label for="o_cap">Capital ($)</label><input id="o_cap" type="number" min="1000" step="500" placeholder="auto (PDF ticker average)" value="${o.capital ?? ""}"></div>
         <div class="field"><label for="o_dir">Direction</label><select id="o_dir">${["auto", "bull", "bear"].map(d => `<option ${o.direction === d ? "selected" : ""} value="${d}">${{ auto: "Best of both", bull: "Bull form", bear: "Bear form" }[d]}</option>`).join("")}</select></div>
         <div class="field"><label for="o_n">Debit contracts</label><input id="o_n" type="number" min="1" placeholder="auto" value="${o.debit_contracts ?? ""}"></div>
+        <div class="field"><label for="o_cd">Downside (credit side) distance</label><select id="o_cd">${[["match", "Same as upside"], ["wide", "Wide — 90% of upside"], ["pdf", "PDF (closer, as traded)"]].map(([v, t]) => `<option ${(o.credit_distance || "match") === v ? "selected" : ""} value="${v}">${t}</option>`).join("")}</select></div>
         <div class="field"><label for="o_mm">MM loss reserve ($)</label><input id="o_mm" type="number" step="10" placeholder="auto by price" value="${o.mm_reserve ?? ""}"></div>
         <div class="field"><label for="o_lev">Futures leverage</label><input id="o_lev" type="number" min="1" max="50" value="${o.futures_leverage ?? 5}"></div>
         <div class="field"><label for="o_com">Commission / contract</label><input id="o_com" type="number" step="0.05" value="${o.commission ?? 0.65}"></div>
@@ -125,7 +126,7 @@ OSIT.pages.strategy = {
       </div></div><div id="rep" style="margin-top:14px"></div>`;
     const read = () => {
       const g = id => document.getElementById(id).value;
-      Object.assign(o, { capital: g("o_cap") ? +g("o_cap") : null, direction: g("o_dir"), debit_contracts: g("o_n") ? +g("o_n") : null,
+      Object.assign(o, { capital: g("o_cap") ? +g("o_cap") : null, direction: g("o_dir"), credit_distance: g("o_cd"), debit_contracts: g("o_n") ? +g("o_n") : null,
         mm_reserve: g("o_mm") === "" ? null : +g("o_mm"), futures_leverage: +g("o_lev"), commission: +g("o_com"),
         perp_fee_rate: +g("o_fee"), auto: document.getElementById("o_auto").checked });
       saveOpts();

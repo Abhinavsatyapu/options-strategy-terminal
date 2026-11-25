@@ -48,6 +48,27 @@ def distance_window(symbol, em_frac, T):
     return win, bands
 
 
+# PDF: the credit side (puts in the bull form, calls in the bear form) sat closer than the debit side —
+# bull dn/up median 0.80 (middle half 0.70-0.85, 49 trades); bear up/dn median 0.80. Wider credit side earned more at that
+# target (corr 0.49). Modes: "pdf" keeps the fitted distance; "wide" = 0.90x the debit side (top of the PDF's range);
+# "match" = same distance as the debit side (user choice 2026-11-25).
+CREDIT_RATIO = {"pdf": None, "wide": 0.90, "match": 1.00}
+
+
+def credit_side_distance(win, bands, direction, mode):
+    ratio = CREDIT_RATIO.get(mode)
+    deb, cred = ("up", "down") if direction == "BULL" else ("down", "up")
+    bands = dict(bands, credit_mode=mode, credit_side=cred)
+    if ratio is None:
+        return win, bands
+    want = max(win[f"{cred}_mid"], ratio * win[f"{deb}_mid"])
+    win = dict(win, **{f"{cred}_mid": want, cred: (0.9 * want, 1.1 * want)})
+    bands[f"{cred}_target_pct"] = want
+    bands[f"{cred}_band_pct"] = [round(0.9 * want, 4), round(1.1 * want, 4)]
+    bands["source"] = bands["source"] + f"; {'down' if cred == 'down' else 'up'}side set to {ratio:.0%} of the {deb}side distance ({mode})"
+    return win, bands
+
+
 def years_to_expiry(expiry: str, now: datetime | None = None) -> float:
     now = now or datetime.now(timezone.utc)
     y, m, d = map(int, expiry.split("-"))
@@ -188,6 +209,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             direction, forced_by_sheet = "BEAR", f"bear form: the PDF traded {m['symbol']} that way in {1 - ref['ticker_bull_share']:.0%} of rows"
     if direction == "auto":  # adopted from the backtest: bull form (calls debit, puts 2x credit); trend-switching lost money
         direction, forced_by_sheet = "BULL", "bull form: adopted from the 52-week backtest (trend-based switching lost money)"
+    win, bands = credit_side_distance(win, bands, direction, (opts.get("credit_distance") or "match").lower())
     cands, err = S_.enumerate_candidates(quotes, S, T, p, direction, sigma_range=sig, bands=win, ref=ref)
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):

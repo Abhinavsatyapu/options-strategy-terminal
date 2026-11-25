@@ -128,3 +128,11 @@ Model backtest (14 tickers × 52 weeks, entered 2026-11-24, A @ 96%): PDF rule �
 old σ window −$38.1k. The same σ rule made +$29.3k on 2026-11-22. The swing comes from the IV/RV input taken from the live chain
 (e.g. HOOD 1.40 → 1.13, NVDA 1.06 → 0.80), not from the strike rule: the model backtest cannot rank strike rules reliably.
 Real historical option quotes are needed for that.
+
+## Credit-side (downside in the bull form) distance — option added 2026-11-25
+
+PDF: the credit side sat closer than the debit side — bull form down/up median 0.80 (middle half 0.70–0.85, 49 trades;
+all 8 HOOD trades 0.69–0.89); bear form up/down median 0.80. A wider credit side earned more at that target (corr 0.49).
+Setting `credit_distance`: `match` (default, user's choice) = same % as the debit side; `wide` = 90% of it; `pdf` = the fitted
+PDF distance. Model check (HOOD-like, 9 DTE): pdf 7.9%/6.3% → +$881/+$566, worst ±2σ −$1,554; match 7.9%/7.9% → +$809/+$709,
+worst ±2σ −$1,799, more capital. Wider downside = more profit at the down target, more loss in the middle.
