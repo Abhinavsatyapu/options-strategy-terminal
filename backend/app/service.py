@@ -173,6 +173,8 @@ def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
                    "min_side": round(min(up, dn)), "costs_roundtrip": round(cost), "margin": (ev_c.get("margin") or {}).get("total"),
                    "theta_day": ev_c["greeks"]["net"]["theta"], "up_pct": sc / S - 1, "down_pct": 1 - sp / S,
                    "same_as_recommended": {(l.kind, l.strike) for l in legs_c} == {(l.kind, l.strike) for l in best["legs"]}}
+    if out and out["min_side"] <= 0:  # nothing profits at both targets after costs: don't recommend it
+        return None
     if out:
         out.pop("_key")
         out["_objs"] = _keep

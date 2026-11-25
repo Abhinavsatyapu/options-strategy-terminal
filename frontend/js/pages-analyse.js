@@ -441,8 +441,9 @@ function picksBlock(r) {
   const a = c.find(x => x.id === pk.best_score), b = c.find(x => x.id === pk.max_both_directions);
   if (!a && !b) return "";
   const same = a && b && a.id === b.id;
+  const warn = x => x && Math.min(x.up_expiry_net, x.down_expiry_net) <= 0 ? '<p class="neg">Not profitable at both targets with today\'s prices — do not trade this setup.</p>' : "";
   return `<div class="picks">
-    ${pickCard(a, same ? "★ Recommended — best score and max profit both ways" : "★ Recommended 1 — Best score", "Highest score in the comparison: profit at the weaker target plus half the worst loss within ±2σ, per dollar of capital (balances profit with downside).", "pick-a", r.hedge_instrument)}
+    ${warn(a)}${pickCard(a, same ? "★ Recommended — best score and max profit both ways" : "★ Recommended 1 — Best score", "Highest score in the comparison: profit at the weaker target plus half the worst loss within ±2σ, per dollar of capital (balances profit with downside).", "pick-a", r.hedge_instrument)}
     ${same ? "" : pickCard(b, "★ Recommended 2 — Max profit in both directions", "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument)}
     <p class="mut">Sections A–H below analyse variant A (the PDF-ranked strategy); compare all variants on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
