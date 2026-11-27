@@ -158,7 +158,8 @@ async def _model_backtest_boot():
         for sym, tr in r["trades"].items():
             g = lambda t, k, f: (t["res"].get(k) or {}).get(f)
             rows = [[t["date"], t["expiry"], t["S0"], t["iv"], t.get("strikes"), g(t, "A@0.96", "fut"), g(t, "A@0.96", "pnl"),
-                     g(t, "A@0.96", "exit"), g(t, "A@0.96", "hold"), g(t, "A@0.95", "pnl"), g(t, "D2", "pnl"), g(t, "A@0.96", "margin")]
+                     g(t, "A@0.96", "exit"), g(t, "A@0.96", "hold"), g(t, "A@0.95", "pnl"), g(t, "D2", "pnl"), g(t, "A@0.96", "margin"),
+                     g(t, "M", "pnl"), g(t, "M", "exit"), g(t, "BEST", "pick"), g(t, "BEST", "pnl"), g(t, "D1", "pnl"), g(t, "B@0.96", "pnl"), g(t, "C@0.96", "pnl")]
                     for t in tr if "res" in t]
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))

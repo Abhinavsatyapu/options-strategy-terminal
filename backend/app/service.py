@@ -311,7 +311,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     from .synth_backtest import LAST as _BT
     cfgs = ((_BT.get("summary") or {}).get("configs") or {})
     for c in comps:
-        key = c["id"] if c["id"] in ("D1", "D2") else f"{c['id']}@{p.hedge_factor:.2f}"
+        key = c["id"] if c["id"] in ("D1", "D2", "M") else f"{c['id']}@{p.hedge_factor:.2f}"
         bt = cfgs.get(key)
         if bt:
             o, t = bt["overall"], (bt["per_ticker"] or {}).get(m["symbol"])

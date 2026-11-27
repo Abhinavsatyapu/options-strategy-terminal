@@ -21,7 +21,7 @@ import statistics as st
 from dataclasses import replace
 from datetime import date
 from .engine import strategy as S_, bs
-from .engine.portfolio import Params, Leg
+from .engine.portfolio import Params, Leg, Hedge, evaluate
 from .engine.analytics import hist_vol
 from .engine.pdf_rules import PDF
 from . import pdf_profile
@@ -159,8 +159,9 @@ def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf", d
     em_frac = iv * math.sqrt(T)
     rm = ref["metrics"]
     if dist == "pdf":  # live rule: short strikes by % of price from the PDF (per ticker where it has >=3 trades)
-        from .service import distance_window
-        win, _ = distance_window(symbol or "", em_frac, T)
+        from .service import distance_window, credit_side_distance
+        win, b = distance_window(symbol or "", em_frac, T)
+        win, _ = credit_side_distance(win, b, direction, "match")  # live default: downside as far as upside
     else:  # previous rule, kept for comparison: 0.5-1.25 sigma of the move to expiry
         win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
                "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
@@ -174,6 +175,13 @@ def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf", d
     if alt:
         out["B"] = (_resize(alt["legs"], 3, 6, direction), alt)
     out["C"] = (_resize(best["legs"], 4, 6, direction), best)
+    try:  # M: the live "max profit in both directions" pick, at 3 / 6 lots
+        from .service import max_two_sided
+        m = max_two_sided(cands, best, S, T, p, None, S, {"debit_contracts": 3})
+        if m and not m["same_as_recommended"]:
+            out["M"] = (_resize(m["_objs"][0], 3, 6, direction), None)
+    except Exception:  # noqa: BLE001
+        pass
     return out, None
 
 
@@ -186,7 +194,7 @@ def _direction(mode, closes, ref):
 
 
 def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", dist="pdf", dist_weight=3.0):
-    p = Params(r=0.04, capital=capital or 15000)
+    p = Params(r=0.04, capital=capital or 15000, hedge_factor=0.96)
     ref = pdf_profile.reference(symbol)
     wk = _weeks(bars)
     if weeks:
@@ -210,14 +218,14 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
         A = cfg["A"][0]
         row["strikes"] = " / ".join(f"{'+' if l.qty > 0 else '-'}{abs(l.qty) / 100:g} {l.strike:g}{l.kind}" for l in A)
         for cid, (legs, cand) in cfg.items():
-            levels = HEDGE_LEVELS if cid in ("A", "B", "C") else [None]
+            levels = HEDGE_LEVELS if cid in ("A", "B", "C") else [0.96]
             for h in levels:
                 fq, upT, dnT = _hedge_qty(legs, S0, T, p, h)
                 pnl, why, xd, xs = _simulate(legs, fq, bars, a, b_, S0, iv, p)
                 hold, _, _, _ = _simulate(legs, fq, bars, a, b_, S0, iv, p, exit_rule=False)
                 pred = (upT + fq * (next(l for l in legs if l.kind == 'C' and l.qty < 0).strike - S0),
                         dnT + fq * (next(l for l in legs if l.kind == 'P' and l.qty < 0).strike - S0))
-                row["res"][f"{cid}@{h:.2f}"] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq,
+                row["res"][cid if cid == "M" else f"{cid}@{h:.2f}"] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq,
                                                "pred_up": round(pred[0]), "pred_dn": round(pred[1]),
                                                "margin": _margin(legs, fq, S0, p)}
         # D1 delta-neutral and D2 0.75x PDF on A's legs
@@ -226,6 +234,29 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
             pnl, why, _, _ = _simulate(A, fq, bars, a, b_, S0, iv, p)
             hold, _, _, _ = _simulate(A, fq, bars, a, b_, S0, iv, p, exit_rule=False)
             row["res"][cid] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq, "margin": _margin(A, fq, S0, p)}
+        # BEST: the live "best score" pick — highest (smaller target profit + 0.5 x worst within +-2 sigma) / capital
+        try:
+            em = S0 * iv * math.sqrt(T)
+            cand_legs = {"A@0.96": A, "B@0.96": (cfg.get("B") or (None,))[0], "C@0.96": cfg["C"][0], "D1": A, "D2": A,
+                         "M": (cfg.get("M") or (None,))[0]}
+            best_k, best_s = None, None
+            for k, lg in cand_legs.items():
+                if lg is None or k not in row["res"]:
+                    continue
+                ev = evaluate(lg, Hedge(qty=row["res"][k]["fut"], entry=S0), S0, T, p)
+                t = ev["targets"]
+                lo, hi = S0 - 2 * em, S0 + 2 * em
+                wl = min((x["total"] for x in ev["expiry_curve"] if lo <= x["S"] <= hi), default=0)
+                cap = (ev.get("margin") or {}).get("total") or 1
+                sc = (min(t["est_up_net_expiry"], t["est_down_net_expiry"]) + 0.5 * wl) / cap
+                if best_s is None or sc > best_s:
+                    best_k, best_s = k, sc
+            if best_k:
+                row["res"]["BEST"] = dict(row["res"][best_k], pick=best_k)
+        except Exception:  # noqa: BLE001
+            pass
+        if "M" not in row["res"] and "A@0.96" in row["res"]:
+            row["res"]["M"] = dict(row["res"]["A@0.96"], pick="A")  # M falls back to A when nothing beats it both ways
         trades.append(row)
     return trades
 
