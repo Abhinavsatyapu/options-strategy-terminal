@@ -155,9 +155,11 @@ async def _model_backtest_boot():
         r = await run_model_backtest(mode=mode, cache=cache)
         s = r["summary"]
         trades_pdf = r["trades"]
+        trades_old = None
         try:  # old sigma rule on identical prices / IV-RV, then adopt the variant with the best total P&L
             ro = await run_model_backtest(mode=mode, dist="sigma", cache=cache)
             so = ro["summary"]
+            trades_old = ro["trades"]
             for k in so["ranking"]:
                 o = dict(so["configs"][k]["overall"]); o.pop("hold_to_expiry", None)
                 log.info("BTCFG %s old:%s %s", mode, k, json.dumps(o))
@@ -188,8 +190,11 @@ async def _model_backtest_boot():
         # comparison: the previous sigma-window distances on the same weeks
         try:  # ML layer: walk-forward evaluation + release gate, then the final model for live use
             from . import ml
-            rep = await asyncio.to_thread(ml.train_and_evaluate, r["trades"])
-            log.info("MLEVAL %s", json.dumps({k: rep.get(k) for k in ("n_rows", "n_oos", "metrics", "gate", "trading_oos", "feature_importance", "folds")}, default=str))
+            from . import pdf_profile
+            user = ml.user_rows(pdf_profile.RECS, {k: v[0] for k, v in cache.items()}, {k: v[1] for k, v in cache.items()})
+            log.info("MLUSER rows=%d skipped=%d", len(user[1]), user[3])
+            rep = await asyncio.to_thread(ml.train_and_evaluate, trades_pdf, trades_old, user[:3], service.ADOPTED["key"])
+            log.info("MLEVAL %s", json.dumps({k: rep.get(k) for k in ("n_rows", "n_backtest_rows", "n_user_rows", "n_oos", "champion", "ensemble_members", "metrics", "gate", "trading_oos", "user_trades_check", "feature_importance", "folds")}, default=str))
         except Exception as e:  # noqa: BLE001
             log.info("MLEVAL error %r", e)
         runs = [("pdf-w3", s)]  # comparison runs (pdf/sigma x ranking on/off) were done on 2026-11-24; see docs/STRATEGY_SPEC.md

@@ -272,3 +272,25 @@ def test_old_sigma_rule_still_generates():
     c, err = S_.enumerate_candidates(q, S, T, Params(), "BULL", bands=win)
     assert c, err
     assert bands["up_band_pct"][0] < bands["up_band_pct"][1]
+
+
+def test_user_pdf_trades_become_training_rows():
+    import math, random
+    from datetime import date, timedelta
+    from app import ml, pdf_profile
+    def gbm(S, n, seed):
+        random.seed(seed); bars = []; d = date(2026, 6, 1); px = S
+        while len(bars) < n:
+            d += timedelta(days=1)
+            if d.weekday() > 4:
+                continue
+            c = px * math.exp(random.gauss(0, 0.5 / math.sqrt(252)))
+            bars.append({"date": d.isoformat(), "open": px, "high": max(px, c) * 1.005, "low": min(px, c) * 0.995, "close": c}); px = c
+        return bars
+    tick = {r["tkr"] for r in pdf_profile.RECS}
+    X, y, meta, skipped = ml.user_rows(pdf_profile.RECS, {t: gbm(100, 150, i) for i, t in enumerate(sorted(tick))}, {})
+    closed = [r for r in pdf_profile.RECS if r.get("status") == "CLOSED" and r.get("booked") is not None]
+    assert len(y) + skipped == len(closed) and len(y) >= 30
+    assert all(m["w"] == ml.USER_WEIGHT and m["src"] == "user" for m in meta) and len(X[0]) == len(ml.FEATURES)
+    for m, r in zip(meta, [r for r in closed]):
+        pass

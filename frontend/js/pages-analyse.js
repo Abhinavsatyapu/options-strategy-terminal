@@ -451,14 +451,18 @@ function pickCard(x, title, why, cls, hi, r) {
 }
 
 function picksBlock(r) {
-  const c = r.comparison || [], pk = r.picks || {};
-  const a = c.find(x => x.id === pk.best_score), b = c.find(x => x.id === pk.max_both_directions);
-  if (!a && !b) return "";
-  const same = a && b && a.id === b.id;
+  const c = r.comparison || [], pk = r.picks || {}, ad = r.adopted || {};
+  const z = c.find(x => x.id === r.recommended), a = c.find(x => x.id === pk.best_score), b = c.find(x => x.id === pk.max_both_directions);
+  if (!z && !a && !b) return "";
   const warn = x => x && Math.min(x.up_expiry_net, x.down_expiry_net) <= 0 ? '<p class="neg">Not profitable at both targets with today\'s prices — do not trade this setup.</p>' : "";
+  const rule = ad.dist === "sigma" ? "old σ distance rule" : "current PDF distance rule";
+  const zWhy = `Adopted automatically: best total P&amp;L in the 52-week backtest across old and current rules on the same data (${esc(String(ad.key || r.recommended))}, ${rule}: ${signed(ad.total)}, max drawdown ${signed(ad.max_drawdown)}).${ad.total > 0 ? "" : " No variant was profitable — this is the least-bad one."}`;
+  const also = [a, b].filter((x, i, arr) => x && (!z || x.id !== z.id) && arr.findIndex(y => y && y.id === x.id) === i);
   return `<div class="picks">
-    ${warn(a)}${pickCard(a, same ? "★ Recommended — best score and max profit both ways" : "★ Recommended 1 — Best score", "Highest score in the comparison: profit at the weaker target plus half the worst loss within ±2σ, per dollar of capital (balances profit with downside).", "pick-a", r.hedge_instrument, r)}
-    ${same ? "" : pickCard(b, "★ Recommended 2 — Max profit in both directions", "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)}
-    <p class="mut">Sections A–H below analyse variant A (the PDF-ranked strategy); compare all variants on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
+    ${warn(z)}${pickCard(z, "★ Adopted — best backtest P&L", zWhy, "pick-a", r.hedge_instrument, r)}
+    ${also.map(x => pickCard(x, x === a ? "Also shown — Best score today" : "Also shown — Max profit in both directions today",
+      x === a ? "Highest score in today's comparison (weaker-target profit plus half the worst loss within ±2σ, per dollar of capital)." :
+      "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)).join("")}
+    <p class="mut">Sections A–H below analyse variant A (the PDF-ranked legs); every variant is on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
 }

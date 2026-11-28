@@ -206,6 +206,7 @@ def _ml_block(m, ana, T, comps, picks):
             v = "BEST" if c["id"] == picks.get("best_score") else role.get(c["id"])
             if not v:
                 continue
+            v = ("old:" if ADOPTED.get("dist") == "sigma" else "") + v
             p = ml.predict(mf, v, c.get("short_call_pct"), c.get("short_put_pct"), c.get("futures_qty"), max(1, round(c.get("debit_lots") or 1)))
             if p is not None:
                 out["predictions"][c["id"]] = round(p, 3)
