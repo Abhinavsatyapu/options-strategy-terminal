@@ -206,10 +206,10 @@ function mlReport(r) {
     logreg: "Logistic regression", ensemble_top3: "Average of the top 3" };
   const models = Object.keys(m).filter(k => k !== "base_rate").map(k => ({ k, ...m[k] })).sort((a, b) => b.mean_fold_auc - a.mean_fold_auc);
   const pol = k => k.replace("baseline_always_", "Always trade ").replace(/^ml_filter_(.+)_p>0.5$/, "ML: trade $1 only when p > 50%")
-    .replace("ml_pick_best_variant_p>0.55", "ML: pick highest-p variant, only if > 55%").replace("ml_pick_best_variant_p>0.5", "ML: pick highest-p variant (> 50%)").replace("old:", "old ");
+    .replace("ml_pick_best_candidate_p>0.55", "ML: trade its pick only if p > 55%").replace("ml_pick_best_candidate_p>0.5", "ML: trade its pick only if p > 50%").replace("ml_pick_best_candidate", "ML: trade its pick every week").replace("Always trade rank0", "Always trade the top-ranked candidate (A)").replace("ml_pick_best_variant_p>0.55", "ML: pick highest-p variant, only if > 55%").replace("ml_pick_best_variant_p>0.5", "ML: pick highest-p variant (> 50%)").replace("old:", "old ");
   return `<section class="panel" style="margin-top:14px">
     <h3>ML model evaluation <span class="tag ${s.enabled ? "conf" : "bad"}">${s.enabled ? "Passed gate — in use" : "Failed gate — off"}</span></h3>
-    <p class="mut">${models.length} models competed on ${s.n_backtest_rows || s.n_rows} backtest trades (current and old rule) plus ${s.n_user_rows || 0} of your real closed trades from the PDF (weighted ×3). Each is scored walk-forward on ${s.n_oos} later trades it never saw. Champion: <strong>${esc(label[ch] || ch)}</strong>. Gate: ${esc(g.rule)}.</p>
+    <p class="mut">${esc(s.mode || "")}. ${models.length} models competed on ${s.n_backtest_rows || s.n_rows} backtest candidate trades (current rules) plus ${s.n_user_rows || 0} of your real closed trades from the PDF (weighted ×3). Each is scored walk-forward on ${s.n_oos} later trades it never saw. Champion: <strong>${esc(label[ch] || ch)}</strong>. Gate: ${esc(g.rule)}.</p>
     <div class="grid g4">
       <div class="metric panel"><span class="v">${fmt(cm.auc, 3)}</span><span class="k">Champion AUC out of sample (0.50 = random); latest period ${fmt(g.last_fold_auc, 3)}</span></div>
       <div class="metric panel"><span class="v">${fmt(cm.brier, 3)}</span><span class="k">Brier (lower is better; always-base-rate ${fmt(m.base_rate.brier_if_always_base_rate, 3)})</span></div>

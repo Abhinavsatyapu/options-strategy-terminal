@@ -457,12 +457,16 @@ function picksBlock(r) {
   const warn = x => x && Math.min(x.up_expiry_net, x.down_expiry_net) <= 0 ? '<p class="neg">Not profitable at both targets with today\'s prices — do not trade this setup.</p>' : "";
   const rule = ad.dist === "sigma" ? "old σ distance rule" : "current PDF distance rule";
   const zWhy = `Adopted automatically: best total P&amp;L in the 52-week backtest across old and current rules on the same data (${esc(String(ad.key || r.recommended))}, ${rule}: ${signed(ad.total)}, max drawdown ${signed(ad.max_drawdown)}).${ad.total > 0 ? "" : " No variant was profitable — this is the least-bad one."}`;
+  const mlc = c.find(x => x.id === pk.ml), ms = ((r.ml || {}).summary) || {};
+  const mlWhy = mlc ? `The candidate model (${esc(ms.champion || "")}) scored the top ${12} PDF-valid structures on today's market and picked the one most likely to profit: ${pct(mlc.ml_p, 0)}. ` +
+    (ms.enabled ? "It passed its out-of-sample gate, so this is the adopted recommendation." : `It has <strong>not</strong> passed its out-of-sample gate yet (AUC ${fmt((ms.gate || {}).auc, 2)}), so it is shown for reference only.`) : "";
   const also = [a, b].filter((x, i, arr) => x && (!z || x.id !== z.id) && arr.findIndex(y => y && y.id === x.id) === i);
   return `<div class="picks">
     ${warn(z)}${pickCard(z, "★ Adopted — best backtest P&L", zWhy, "pick-a", r.hedge_instrument, r)}
     ${also.map(x => pickCard(x, x === a ? "Also shown — Best score today" : "Also shown — Max profit in both directions today",
       x === a ? "Highest score in today's comparison (weaker-target profit plus half the worst loss within ±2σ, per dollar of capital)." :
       "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)).join("")}
+    ${mlc && (!z || mlc.id !== z.id) ? pickCard(mlc, "ML pick — 4 legs + futures", mlWhy, "pick-b", r.hedge_instrument, r) : ""}
     <p class="mut">Sections A–H below analyse variant A (the PDF-ranked legs); every variant is on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
 }

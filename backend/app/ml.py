@@ -21,7 +21,12 @@ from datetime import datetime, timezone
 VARIANTS = {"M": "v_M", "BEST": "v_BEST", "A@0.96": "v_A", "D2": "v_D2"}
 FEATURES = ["rv20", "rv5", "ivrv", "ret5", "ret20", "sma_gap", "atr_pct", "gap_freq", "dte",
             "up_pct", "dn_pct", "asym", "fut_per_lot", "v_M", "v_BEST", "v_A", "v_D2", "old_rule", "bear_form"]
+# Candidate model: learns which of this week's PDF-valid structures (4 legs + futures, current rules) will make the most money
+POOL_FEATURES = ["rv20", "rv5", "ivrv", "ret5", "ret20", "sma_gap", "atr_pct", "gap_freq", "dte",
+                 "up_pct", "dn_pct", "asym", "fut_per_lot", "rank", "c_score", "c_eUE", "c_eDE", "c_worst", "c_prem", "c_edge",
+                 "c_theta_pos", "c_width_call", "c_width_put", "bear_form"]
 GATE = {"min_auc": 0.55, "min_last_fold_auc": 0.52}
+POOL_MODE = True    # train the candidate (structure-picking) model; False = the older variant-level model
 USER_WEIGHT = 3.0   # each real trade from the user's PDF counts as 3 backtest rows
 STATE: dict = {"model": None, "champion": None, "report": None, "enabled": False, "recent": deque(maxlen=200)}
 
@@ -56,6 +61,42 @@ def row_features(mf, variant, up_pct, dn_pct, fut, lots=3, bear=False):
     for k, col in VARIANTS.items():
         f[col] = 1.0 if k == base else 0.0
     return [float(f[k]) if f.get(k) is not None else float("nan") for k in FEATURES]
+
+
+def cand_features(mt, rank, legs, fut, S):
+    """Structure features of one candidate, scale-free (per unit of notional or per price)."""
+    n = mt.get("notional") or 1.0
+    sc = next(l.strike for l in legs if l.kind == "C" and l.qty < 0)
+    sp = next(l.strike for l in legs if l.kind == "P" and l.qty < 0)
+    lc = next((l.strike for l in legs if l.kind == "C" and l.qty > 0), sc)
+    lp = next((l.strike for l in legs if l.kind == "P" and l.qty > 0), sp)
+    calls = max(abs(l.qty) for l in legs if l.kind == "C") / 100
+    g = lambda k: (mt.get(k) or 0.0) / n
+    return {"up_pct": sc / S - 1, "dn_pct": 1 - sp / S, "asym": (1 - sp / S) - (sc / S - 1), "fut_per_lot": abs(fut or 0) / max(calls, 1) / 100,
+            "rank": float(rank), "c_score": float(mt.get("score") or 0.0), "c_eUE": g("eUE"), "c_eDE": g("eDE"), "c_worst": g("worst"),
+            "c_prem": g("net_premium"), "c_edge": g("edge_after_costs"), "c_theta_pos": 1.0 if mt.get("theta_positive") else 0.0,
+            "c_width_call": abs(sc - lc) / S, "c_width_put": abs(sp - lp) / S}
+
+
+def pool_vector(mf, cf, bear=False):
+    if not mf or not cf:
+        return None
+    f = dict(mf, **cf, bear_form=1.0 if bear else 0.0)
+    return [float(f[k]) if f.get(k) is not None else float("nan") for k in POOL_FEATURES]
+
+
+def build_pool_dataset(trades_by_ticker):
+    X, y, meta = [], [], []
+    for sym, rows in trades_by_ticker.items():
+        for r in rows:
+            for c in r.get("pool") or []:
+                fx = pool_vector(r.get("feat"), c["cf"])
+                if fx is None:
+                    continue
+                X.append(fx); y.append(1 if c["pnl"] > 0 else 0)
+                meta.append({"t": sym, "date": r["date"], "v": f"rank{c['rank']}", "rank": c["rank"], "pnl": c["pnl"],
+                             "legs": c["legs"], "fut": c["fut"], "w": 1.0, "src": "backtest"})
+    return X, y, meta
 
 
 def build_dataset(trades_by_ticker, prefix=""):
@@ -94,7 +135,10 @@ def user_rows(records, bars_by_ticker, ivrv_by_ticker):
         dte = max(1, (_d.fromisoformat(r["exp"]) - _d.fromisoformat(r["date"])).days)
         mf = market_features(upto, ivrv_by_ticker.get(r["tkr"], 1.0), dte)
         call_lots = max(1, round(max(abs(l["qty"]) for l in r["legs"] if l["type"] == "C") / 100))
-        fx = row_features(mf, "A@0.96", r["up"] / S, r["dn"] / S, r.get("futq"), call_lots, bear=r.get("direction") == "DOWNSIDE")
+        cf = {"up_pct": r["up"] / S, "dn_pct": r["dn"] / S, "asym": (r["dn"] - r["up"]) / S,
+              "fut_per_lot": abs(r.get("futq") or 0) / call_lots / 100, "rank": float("nan")}
+        fx = pool_vector(mf, cf, bear=r.get("direction") == "DOWNSIDE") if POOL_MODE else \
+            row_features(mf, "A@0.96", r["up"] / S, r["dn"] / S, r.get("futq"), call_lots, bear=r.get("direction") == "DOWNSIDE")
         if fx is None:
             skipped += 1
             continue
@@ -150,7 +194,7 @@ def _book(items):
             "max_drawdown": round(_dd(p))}
 
 
-def walk_forward(X, y, meta, folds=5, start=0.5, policy_variant="M"):
+def walk_forward(X, y, meta, folds=5, start=0.5, policy_variant="M", feats=None, ext=None, pool=False):
     """Backtest rows are scored out of sample by date; the user's real trades are always in training (they are too few
     and all winners to score on), and are checked separately with a leave-one-ticker-out test."""
     from sklearn.metrics import roc_auc_score, brier_score_loss, accuracy_score
@@ -199,9 +243,20 @@ def walk_forward(X, y, meta, folds=5, start=0.5, policy_variant="M"):
     by_week = defaultdict(list)
     for m in om:
         by_week[(m["t"], m["date"])].append(m)
-    variants_seen = sorted({m["v"] for m in om})
+    variants_seen = sorted({m["v"] for m in om}) if not pool else ["rank0"]
     books = {f"baseline_always_{v}": _book([m for m in om if m["v"] == v]) for v in variants_seen}
-    books.update({
+    weeks_oos = set(by_week)
+    for name, d in (ext or {}).items():  # baselines from the live variants (adopted, M, BEST, A) on the same OOS weeks
+        items = [{"date": k[1], "pnl": v} for k, v in d.items() if k in weeks_oos]
+        if items:
+            books[f"baseline_always_{name}"] = _book(items)
+    if pool:
+        books.update({
+            "ml_pick_best_candidate": _book([max(g, key=lambda m: m["p"]) for g in by_week.values()]),
+            "ml_pick_best_candidate_p>0.5": _book([max(g, key=lambda m: m["p"]) for g in by_week.values() if max(m["p"] for m in g) > 0.5]),
+            "ml_pick_best_candidate_p>0.55": _book([max(g, key=lambda m: m["p"]) for g in by_week.values() if max(m["p"] for m in g) > 0.55])})
+    else:
+      books.update({
         f"ml_filter_{policy_variant}_p>0.5": _book([m for m in om if m["v"] == policy_variant and m["p"] > 0.5]),
         "ml_pick_best_variant_p>0.5": _book([max(g, key=lambda m: m["p"]) for g in by_week.values() if max(m["p"] for m in g) > 0.5]),
         "ml_pick_best_variant_p>0.55": _book([max(g, key=lambda m: m["p"]) for g in by_week.values() if max(m["p"] for m in g) > 0.55])})
@@ -235,7 +290,8 @@ def walk_forward(X, y, meta, folds=5, start=0.5, policy_variant="M"):
         mdl = _fit(_models()[cm], [X[i] for i in tr], [y[i] for i in tr], [meta[i]["w"] for i in tr])
         te = [i for i in bt if meta[i]["date"] >= cuts[folds - 1]]
         pi = permutation_importance(mdl, [X[i] for i in te], [y[i] for i in te], scoring="roc_auc", n_repeats=5, random_state=7)
-        imp = sorted(((FEATURES[j], round(float(pi.importances_mean[j]), 4)) for j in range(len(FEATURES))), key=lambda t: -t[1])[:8]
+        fn = feats or FEATURES
+        imp = sorted(((fn[j], round(float(pi.importances_mean[j]), 4)) for j in range(len(fn))), key=lambda t: -t[1])[:8]
     except Exception:  # noqa: BLE001
         pass
     return {"n_rows": len(y), "n_backtest_rows": len(bt), "n_user_rows": len(us), "n_oos": len(idx), "folds": fold_rep,
@@ -254,7 +310,19 @@ class _Avg:
 
 def train_and_evaluate(trades_by_ticker, old_trades=None, user=None, policy_variant="M"):
     """trades_by_ticker: current-rule backtest; old_trades: old-rule backtest (same data); user: (X, y, meta) of real trades."""
-    X, y, meta = build_dataset(trades_by_ticker)
+    ext = None
+    if POOL_MODE:  # current rules only: learn to pick the best of each week's candidate structures
+        X, y, meta = build_pool_dataset(trades_by_ticker)
+        ext = {}
+        for v in dict.fromkeys([policy_variant, "M", "BEST", "A@0.96"]):
+            if v.startswith("old:"):
+                continue
+            ext[v] = {(sym, r["date"]): r["res"][v]["pnl"] for sym, rows in trades_by_ticker.items() for r in rows
+                      if "res" in r and v in r["res"]}
+        old_trades = None
+        policy_variant = "rank0"
+    else:
+        X, y, meta = build_dataset(trades_by_ticker)
     if old_trades:
         Xo, yo, mo = build_dataset(old_trades, prefix="old:")
         X, y, meta = X + Xo, y + yo, meta + mo
@@ -263,7 +331,9 @@ def train_and_evaluate(trades_by_ticker, old_trades=None, user=None, policy_vari
     if len(y) < 200:
         STATE.update(report={"error": f"only {len(y)} rows"}, enabled=False)
         return STATE["report"]
-    rep = walk_forward(X, y, meta, policy_variant=policy_variant)
+    rep = walk_forward(X, y, meta, policy_variant=policy_variant, feats=POOL_FEATURES if POOL_MODE else FEATURES, ext=ext, pool=POOL_MODE)
+    rep["mode"] = ("candidate model: picks the 4 legs + futures among each week's top PDF-valid structures (current rules)"
+                   if POOL_MODE else "variant model")
     rep["trained_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rep["caveat"] = ("Backtest labels come from model-priced options on real price paths; your PDF trades are real but few and all "
                      "winners. Validate on real fills (live option data) before trusting.")
@@ -294,6 +364,6 @@ def summary():
         return {"available": False, "note": (r or {}).get("error") or "model trains after the backtest finishes (~5 min after a restart)"}
     return {"available": True, "enabled": STATE["enabled"], "gate": r["gate"], "metrics": r["metrics"], "champion": r.get("champion"),
             "ensemble_members": r.get("ensemble_members"), "user_trades_check": r.get("user_trades_check"),
-            "n_user_rows": r.get("n_user_rows"), "n_backtest_rows": r.get("n_backtest_rows"),
+            "n_user_rows": r.get("n_user_rows"), "n_backtest_rows": r.get("n_backtest_rows"), "mode": r.get("mode"),
             "trading_oos": r["trading_oos"], "folds": r["folds"], "feature_importance": r["feature_importance"],
             "n_rows": r["n_rows"], "n_oos": r["n_oos"], "trained_at": r.get("trained_at"), "caveat": r.get("caveat")}

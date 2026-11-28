@@ -218,6 +218,33 @@ def _ml_block(m, ana, T, comps, picks):
     return out
 
 
+def ml_candidate_pick(m, ana, T, cands, S, p, inst, fut_px, n, scan=12):
+    """ML pick: among the top PDF-valid candidates (current rules), the 4 legs + futures the candidate model rates most
+    likely to profit. Always computed; it is the recommendation only when the model passed its release gate."""
+    from . import ml
+    if ml.STATE.get("model") is None or not ml.POOL_MODE:
+        return None
+    bars = (m.get("bars") or {}).get("bars") or []
+    rv20 = ml._rv([b["close"] for b in bars], 20)
+    mf = ml.market_features(bars, (ana.get("atm_iv") or 0) / rv20 if rv20 else None, T * 365)
+    best = None
+    for rank, c in enumerate(cands[:scan]):
+        try:
+            legs, h, hr, ev = S_.finalize(c, n, S, T, p, inst, fut_px)
+            x = ml.pool_vector(mf, ml.cand_features(c["metrics"], rank, legs, hr["qty"], S))
+            if x is None:
+                continue
+            pr = float(ml.STATE["model"].predict_proba([x])[0, 1])
+            if best is None or pr > best["p"]:
+                best = {"p": pr, "rank": rank, "_objs": (legs, hr, ev)}
+        except Exception:  # noqa: BLE001
+            continue
+    if best:
+        ml.STATE["recent"].append({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "symbol": m["symbol"],
+                                   "variant": f"ML rank{best['rank']}", "p": round(best["p"], 3)})
+    return best
+
+
 def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
     """Among the PDF-valid candidates (same distance band, theta and financing rules), the one whose SMALLER target
     profit is largest: net P&L at the up target and at the down target, at expiry, after round-trip costs — i.e. the
@@ -385,6 +412,16 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         lm, hrm, evm = two_sided.pop("_objs")
         if not two_sided["same_as_recommended"]:
             comps.append(_config_summary("M", "Max profit in both directions (strongest weaker side)", lm, hrm, evm, S, em, p.capital, bool(inst)))
+    ml_pick = None
+    try:
+        ml_pick = ml_candidate_pick(m, ana, T, cands, S, p, inst, fut_px, n)
+        if ml_pick:
+            lml, hrml, evml = ml_pick.pop("_objs")
+            comps.append(_config_summary("ML", f"ML pick: candidate #{ml_pick['rank'] + 1} of {min(12, len(cands))}, highest predicted win probability",
+                                         lml, hrml, evml, S, em, p.capital, bool(inst)))
+            comps[-1]["ml_p"] = round(ml_pick["p"], 3)
+    except Exception:  # noqa: BLE001
+        ml_pick = None
     best_score = max(comps, key=lambda c: c["score"])
     two_id = "M" if any(c["id"] == "M" for c in comps) else "A"
     from .synth_backtest import LAST as _BT
@@ -402,13 +439,20 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     for c in comps:
         c["pick"] = [x for x, ok in (("best_score", c["id"] == best_score["id"]), ("max_both_directions", c["id"] == two_id)) if ok]
     # adopted from the backtest: the variant with the best total P&L (see adopt_from); BEST = this week's best-score row
+    from . import ml as _ml
     want = best_score["id"] if ADOPTED["variant"] == "BEST" else ADOPTED["variant"]
+    if _ml.STATE.get("enabled") and any(c["id"] == "ML" for c in comps):
+        want = "ML"  # the candidate model passed its gate: it beat every always-trade baseline out of sample
     if want == "M" and not any(c["id"] == "M" for c in comps):
         want = "A"  # M picked the same legs as A this week
     rec = next((c for c in comps if c["id"] == want), None) or next(c for c in comps if c["id"] == "A")
     rec["adopted_note"] = (f"Adopted from the 52-week backtest: {ADOPTED['key']} ({DIST_LABEL[ADOPTED['dist']]}), best total P&L "
                            f"{ADOPTED['total']:+,.0f} with max drawdown {ADOPTED['max_drawdown']:,.0f}; hedge {p.hedge_factor:.0%}, unwind at short-strike touch."
                            + ("" if ADOPTED.get("profitable", ADOPTED["total"] > 0) else " No variant was profitable in the backtest: this is the least-bad one, not a proven edge."))
+    if rec["id"] == "ML":
+        g = (_ml.STATE.get("report") or {}).get("gate") or {}
+        rec["adopted_note"] = (f"ML pick ({g.get('champion')}): passed its out-of-sample gate — AUC {g.get('auc')}, ML P&L "
+                               f"{g.get('best_ml_total')} vs best baseline {g.get('best_baseline_total')}.")
     for c in comps:
         c["adopted"] = c is rec
     trend = ana["trend"]["label"]
@@ -436,7 +480,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "params": asdict(p), "checks": checks,
         "comparison": comps, "recommended": rec["id"],
         "adopted": dict(ADOPTED) | {"distance_rule": dist_rule, "label": DIST_LABEL[dist_rule]},
-        "picks": {"best_score": best_score["id"], "max_both_directions": two_id},
+        "picks": {"best_score": best_score["id"], "max_both_directions": two_id, "ml": "ML" if ml_pick else None},
         "recommendation": {
             "suggested": rec["label"], "id": rec["id"],
             "why_strategy": (f"{best['direction'].title()} form chosen: it scored highest among {len(cands)} PDF-valid candidates "

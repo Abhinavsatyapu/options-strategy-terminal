@@ -238,6 +238,9 @@ def test_ml_walk_forward_has_no_lookahead_and_gate():
     per = {f"T{i}": B.run_ticker("ZZZZ", gbm(60 + 10 * i, 0.6, 150, i + 1), 1.1, 40) for i in range(4)}
     rep = ml.train_and_evaluate(per)
     assert rep["n_oos"] > 0 and "auc" in rep["metrics"]["gbm"] and "passed" in rep["gate"]
+    assert all(len(r.get("pool") or []) <= B.POOL_SIZE for t in per.values() for r in t)
+    assert "ml_pick_best_candidate" in rep["trading_oos"] and rep["champion"] in rep["metrics"]
+    assert any(k.startswith("baseline_always_") for k in rep["trading_oos"])
     for f in rep["folds"]:
         assert f["train_until"] <= (f["test_to"] if f["test_to"] != "end" else "9999")
 
@@ -291,6 +294,4 @@ def test_user_pdf_trades_become_training_rows():
     X, y, meta, skipped = ml.user_rows(pdf_profile.RECS, {t: gbm(100, 150, i) for i, t in enumerate(sorted(tick))}, {})
     closed = [r for r in pdf_profile.RECS if r.get("status") == "CLOSED" and r.get("booked") is not None]
     assert len(y) + skipped == len(closed) and len(y) >= 30
-    assert all(m["w"] == ml.USER_WEIGHT and m["src"] == "user" for m in meta) and len(X[0]) == len(ml.FEATURES)
-    for m, r in zip(meta, [r for r in closed]):
-        pass
+    assert all(m["w"] == ml.USER_WEIGHT and m["src"] == "user" for m in meta) and len(X[0]) == len(ml.POOL_FEATURES)

@@ -26,7 +26,8 @@ from .engine.analytics import hist_vol
 from .engine.pdf_rules import PDF
 from . import pdf_profile
 
-LAST: dict = {}  # latest summary, read by decision.decide() as a soft per-ticker gate
+LAST: dict = {}
+POOL_SIZE = 12  # per week, the top candidates (current rules) the ML model learns to choose between  # latest summary, read by decision.decide() as a soft per-ticker gate
 HEDGE_LEVELS = [0.90, 0.95, 0.96, 0.97, 0.98, 1.00]
 SPREAD_PCT, SPREAD_MIN = 0.04, 0.02
 COMM, PERP_FEE = 0.65, 0.00045
@@ -170,6 +171,7 @@ def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf", d
         return None, err
     best = cands[0]
     out = {"A": (_resize(best["legs"], 3, 6, direction), best)}
+    out["_pool"] = [(_resize(c["legs"], 3, 6, direction), c, i) for i, c in enumerate(cands[:POOL_SIZE])]  # ML candidate pool
     keyA = {(l.kind, l.strike) for l in best["legs"]}
     alt = next((c for c in cands[1:] if len({(l.kind, l.strike) for l in c["legs"]} ^ keyA) >= 4), None)
     if alt:
@@ -218,6 +220,15 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
         row = {"feat": market_features(bars[: a + 1], ivrv, T * 365), "dir": dirn, "date": bars[a]["date"], "expiry": bars[b_]["date"], "S0": round(S0, 2), "iv": round(iv, 3), "res": {}}
         A = cfg["A"][0]
         row["strikes"] = " / ".join(f"{'+' if l.qty > 0 else '-'}{abs(l.qty) / 100:g} {l.strike:g}{l.kind}" for l in A)
+        pool = cfg.pop("_pool", [])
+        from .ml import cand_features
+        row["pool"] = []
+        for legs, cand, rank in pool:
+            fq, _, _ = _hedge_qty(legs, S0, T, p, 0.96)
+            pnl, why, _, _ = _simulate(legs, fq, bars, a, b_, S0, iv, p)
+            row["pool"].append({"rank": rank, "pnl": round(pnl), "exit": why, "fut": fq, "margin": _margin(legs, fq, S0, p),
+                                "legs": " / ".join(f"{'+' if l.qty > 0 else '-'}{abs(l.qty) / 100:g} {l.strike:g}{l.kind}" for l in legs),
+                                "cf": cand_features(cand["metrics"], rank, legs, fq, S0)})
         for cid, (legs, cand) in cfg.items():
             levels = HEDGE_LEVELS if cid in ("A", "B", "C") else [0.96]
             for h in levels:
