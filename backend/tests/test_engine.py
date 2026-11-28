@@ -216,3 +216,27 @@ def test_max_two_sided_picks_best_smaller_side():
             _, _, _, ev = S_.finalize(cand, n, S, T, p, None, S)
             cost = ev["fees"]["total_roundtrip_est"]
             assert min(ev["targets"]["est_up_net_expiry"], ev["targets"]["est_down_net_expiry"]) - cost <= r["min_side"] + 1
+
+
+def test_ml_walk_forward_has_no_lookahead_and_gate():
+    import math, random
+    from datetime import date, timedelta
+    from app import synth_backtest as B, ml
+    def gbm(S, vol, n, seed):
+        random.seed(seed); bars = []; d = date(2025, 9, 1); px = S
+        while len(bars) < n:
+            d += timedelta(days=1)
+            if d.weekday() > 4:
+                continue
+            c = px * math.exp(random.gauss(0, vol / math.sqrt(252)))
+            bars.append({"date": d.isoformat(), "open": px, "high": max(px, c) * 1.005, "low": min(px, c) * 0.995, "close": c}); px = c
+        return bars
+    bars = gbm(80, 0.6, 140, 3)
+    f_full = ml.market_features(bars[:100], 1.1, 7)
+    bars2 = bars[:100] + [dict(b, close=b["close"] * 3) for b in bars[100:]]  # change the future only
+    assert ml.market_features(bars2[:100], 1.1, 7) == f_full                  # features ignore anything after entry
+    per = {f"T{i}": B.run_ticker("ZZZZ", gbm(60 + 10 * i, 0.6, 150, i + 1), 1.1, 40) for i in range(4)}
+    rep = ml.train_and_evaluate(per)
+    assert rep["n_oos"] > 0 and "auc" in rep["metrics"]["gbm"] and "passed" in rep["gate"]
+    for f in rep["folds"]:
+        assert f["train_until"] <= (f["test_to"] if f["test_to"] != "end" else "9999")

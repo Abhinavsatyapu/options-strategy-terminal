@@ -131,7 +131,10 @@ def _config_summary(name, label, legs, hr, ev, S, em, capital, hedge_available):
     eff = 1 - abs(hr["net_delta"]) / abs(od) if abs(od) > 1e-9 else None
     marg = ev["margin"]["total"]
     score = (worst_t + 0.5 * (wl if wl is not None else 0)) / max(marg, 1) * 100
-    return {"id": name, "label": label,
+    sc = next((l.strike for l in legs if l.kind == "C" and l.qty < 0), None)
+    sp = next((l.strike for l in legs if l.kind == "P" and l.qty < 0), None)
+    return {"id": name, "label": label, "short_call_pct": sc / S - 1 if sc else None, "short_put_pct": 1 - sp / S if sp else None,
+            "debit_lots": max((abs(l.contracts) for l in legs), default=0) / 2 if legs else 0,
             "legs": [f"{'+' if l.qty > 0 else '−'}{abs(l.contracts):g} {l.strike:g}{l.kind}" for l in legs],
             "futures_qty": hr["qty"], "net_premium": ev["net_premium_mid"], "net_premium_natural": ev["net_premium_natural"],
             "capital_required": marg, "greeks": ev["greeks"]["net"],
@@ -142,6 +145,31 @@ def _config_summary(name, label, legs, hr, ev, S, em, capital, hedge_available):
             "unbounded_loss": ev["max"]["unbounded_loss_upside"], "risk_reward": ev["risk_reward_in_range"],
             "hedge_efficiency": eff, "score": score,
             "score_formula": "(min(up,down expiry net) + 0.5 × worst P&L within ±2σ at expiry) / capital required × 100"}
+
+
+def _ml_block(m, ana, T, comps, picks):
+    """Win probability from the walk-forward-tested model for the recommended picks (only if it passed its release gate)."""
+    from . import ml
+    out = {"summary": ml.summary(), "predictions": {}}
+    try:
+        bars = (m.get("bars") or {}).get("bars") or []
+        rv20 = ml._rv([b["close"] for b in bars], 20)
+        ivrv = (ana.get("atm_iv") or 0) / rv20 if rv20 else None
+        mf = ml.market_features(bars, ivrv, T * 365)
+        role = {"M": "M", "A": "A@0.96", "D2": "D2"}
+        for c in comps:
+            v = "BEST" if c["id"] == picks.get("best_score") else role.get(c["id"])
+            if not v:
+                continue
+            p = ml.predict(mf, v, c.get("short_call_pct"), c.get("short_put_pct"), c.get("futures_qty"), max(1, round(c.get("debit_lots") or 1)))
+            if p is not None:
+                out["predictions"][c["id"]] = round(p, 3)
+        if out["predictions"]:
+            import logging
+            logging.getLogger("uvicorn.error").info("MLPRED %s %s %s", m["symbol"], out["summary"].get("enabled"), out["predictions"])
+    except Exception as e:  # noqa: BLE001
+        out["error"] = str(e)[:120]
+    return out
 
 
 def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
@@ -383,6 +411,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     report["ticker_profile"] = prof
     report["distance_bands"] = {k: v for k, v in bands.items()}
     report["max_two_sided"] = two_sided
+    report["ml"] = _ml_block(m, ana, T, comps, report.get("picks") or {})
     # how the final, sized trade compares with the sheet
     fm = pdf_profile.metrics_for(legs, hr["qty"], S, T, p.capital, p)
     dist, per = pdf_profile.distance(fm, ref)

@@ -136,3 +136,15 @@ all 8 HOOD trades 0.69–0.89); bear form up/down median 0.80. A wider credit si
 Setting `credit_distance`: `match` (default, user's choice) = same % as the debit side; `wide` = 90% of it; `pdf` = the fitted
 PDF distance. Model check (HOOD-like, 9 DTE): pdf 7.9%/6.3% → +$881/+$566, worst ±2σ −$1,554; match 7.9%/7.9% → +$809/+$709,
 worst ±2σ −$1,799, more capital. Wider downside = more profit at the down target, more loss in the middle.
+
+## ML layer and evaluation (added 2026-11-28) — backend/app/ml.py
+
+Dataset: one row per (ticker, week, variant M / BEST / A@0.96 / D2) from the 52-week backtest; label = P&L > 0 after costs.
+Features known at entry only (tested: changing future bars does not change features): realised vol 5/20d, IV/RV, 5/20-day
+return, SMA20/50 gap, ATR %, share of >2% gaps in 20 days, DTE, short-strike distances, downside−upside asymmetry,
+futures per lot, variant. Models: gradient-boosted trees (used) and logistic regression (reference).
+Offline eval: walk-forward, expanding window, 5 folds over the second half of the year; AUC, Brier vs base rate, accuracy
+vs majority, and out-of-sample trading P&L vs baselines (always M, always best-score).
+Release gate: AUC ≥ 0.55 and the best ML policy beats the best baseline on P&L — otherwise the model is shown as "off".
+Online: probabilities shown on the two recommendations; every prediction logged (MLPRED) and kept at /api/ml/report.
+CI: GitHub Actions runs the test suite (incl. the no-look-ahead test) on every push.

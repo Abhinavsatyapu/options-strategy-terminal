@@ -419,7 +419,15 @@ function twoSidedBlock(r) {
 }
 
 
-function pickCard(x, title, why, cls, hi) {
+function mlLine(r, id) {
+  const ml = r.ml || {}, s = ml.summary || {}, p = (ml.predictions || {})[id];
+  if (!s.available) return `<p class="mut">ML win probability: ${esc(s.note || "not available")}</p>`;
+  const tested = `walk-forward AUC ${fmt(s.gate.auc, 2)} vs 0.50 random`;
+  if (!s.enabled) return `<p class="mut">ML model is <strong>off</strong>: it failed its out-of-sample test (${tested}; ML P&L ${signed(s.gate.best_ml_total)} vs baseline ${signed(s.gate.best_baseline_total)}).${p != null ? ` Its estimate would be ${pct(p, 0)} — not used.` : ""}</p>`;
+  return p == null ? "" : `<p><strong>ML win probability: ${pct(p, 0)}</strong> <span class="mut">(${tested}; trained on model-priced backtest)</span></p>`;
+}
+
+function pickCard(x, title, why, cls, hi, r) {
   if (!x) return "";
   return `<section class="panel pick ${cls}">
     <h3>${title} <span class="tag">${esc(x.id)} · ${esc(x.label)}</span></h3>
@@ -432,6 +440,7 @@ function pickCard(x, title, why, cls, hi) {
       <div><span class="k">Worst within ±2σ · capital</span><span class="v">${signed(x.loss_within_2sigma)}</span>
         <span class="mut">${money(x.capital_required)} · θ ${signed(x.greeks.theta, 2)}/day · score ${fmt(x.score, 2)}</span></div>
     </div>
+    ${r ? mlLine(r, x.id) : ""}
     <p class="mut">${why}</p>
   </section>`;
 }
@@ -443,8 +452,8 @@ function picksBlock(r) {
   const same = a && b && a.id === b.id;
   const warn = x => x && Math.min(x.up_expiry_net, x.down_expiry_net) <= 0 ? '<p class="neg">Not profitable at both targets with today\'s prices — do not trade this setup.</p>' : "";
   return `<div class="picks">
-    ${warn(a)}${pickCard(a, same ? "★ Recommended — best score and max profit both ways" : "★ Recommended 1 — Best score", "Highest score in the comparison: profit at the weaker target plus half the worst loss within ±2σ, per dollar of capital (balances profit with downside).", "pick-a", r.hedge_instrument)}
-    ${same ? "" : pickCard(b, "★ Recommended 2 — Max profit in both directions", "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument)}
+    ${warn(a)}${pickCard(a, same ? "★ Recommended — best score and max profit both ways" : "★ Recommended 1 — Best score", "Highest score in the comparison: profit at the weaker target plus half the worst loss within ±2σ, per dollar of capital (balances profit with downside).", "pick-a", r.hedge_instrument, r)}
+    ${same ? "" : pickCard(b, "★ Recommended 2 — Max profit in both directions", "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)}
     <p class="mut">Sections A–H below analyse variant A (the PDF-ranked strategy); compare all variants on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
 }

@@ -214,7 +214,8 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
         if not cfg:
             trades.append({"date": bars[a]["date"], "skipped": err})
             continue
-        row = {"dir": dirn, "date": bars[a]["date"], "expiry": bars[b_]["date"], "S0": round(S0, 2), "iv": round(iv, 3), "res": {}}
+        from .ml import market_features
+        row = {"feat": market_features(bars[: a + 1], ivrv, T * 365), "dir": dirn, "date": bars[a]["date"], "expiry": bars[b_]["date"], "S0": round(S0, 2), "iv": round(iv, 3), "res": {}}
         A = cfg["A"][0]
         row["strikes"] = " / ".join(f"{'+' if l.qty > 0 else '-'}{abs(l.qty) / 100:g} {l.strike:g}{l.kind}" for l in A)
         for cid, (legs, cand) in cfg.items():
@@ -226,6 +227,8 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
                 pred = (upT + fq * (next(l for l in legs if l.kind == 'C' and l.qty < 0).strike - S0),
                         dnT + fq * (next(l for l in legs if l.kind == 'P' and l.qty < 0).strike - S0))
                 row["res"][cid if cid == "M" else f"{cid}@{h:.2f}"] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq,
+                                               "up_pct": round(next(l for l in legs if l.kind == 'C' and l.qty < 0).strike / S0 - 1, 4),
+                                               "dn_pct": round(1 - next(l for l in legs if l.kind == 'P' and l.qty < 0).strike / S0, 4),
                                                "pred_up": round(pred[0]), "pred_dn": round(pred[1]),
                                                "margin": _margin(legs, fq, S0, p)}
         # D1 delta-neutral and D2 0.75x PDF on A's legs
@@ -233,7 +236,8 @@ def run_ticker(symbol, bars, ivrv=1.15, weeks=None, capital=None, mode="bull", d
         for cid, fq in (("D1", _delta_qty(A, S0, T, p)), ("D2", math.copysign(math.floor(abs(fqA * 0.75) / 5) * 5, fqA))):
             pnl, why, _, _ = _simulate(A, fq, bars, a, b_, S0, iv, p)
             hold, _, _, _ = _simulate(A, fq, bars, a, b_, S0, iv, p, exit_rule=False)
-            row["res"][cid] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq, "margin": _margin(A, fq, S0, p)}
+            row["res"][cid] = {"pnl": round(pnl), "hold": round(hold), "exit": why, "fut": fq, "margin": _margin(A, fq, S0, p),
+                               "up_pct": row["res"]["A@0.96"]["up_pct"], "dn_pct": row["res"]["A@0.96"]["dn_pct"]}
         # BEST: the live "best score" pick — highest (smaller target profit + 0.5 x worst within +-2 sigma) / capital
         try:
             em = S0 * iv * math.sqrt(T)

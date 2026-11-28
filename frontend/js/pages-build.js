@@ -162,6 +162,7 @@ OSIT.pages.compare = {
       </div>
       <p class="mut">Best = highest score: the smaller of the two target profits plus half the worst loss within ±2σ, per dollar of capital — profit in both directions, penalised for downside.</p>
     </section>
+    ${mlReport(r)}
     <section class="panel" style="margin-top:14px">${table([
       { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === r.recommended ? ' <span class="tag">Backtest-adopted</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
       { h: "Configuration", left: 1, k: "label" }, { h: "Legs", left: 1, f: x => `<span class="mut">${esc(x.legs.join("  "))}</span>` },
@@ -179,3 +180,27 @@ OSIT.pages.compare = {
       <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p class="mut">"Backtest-adopted" marks variant A, chosen from the 22 Nov backtest. Backtest figures are model-priced (real stock prices, modelled option prices) and re-run at each restart; they swing with the implied-vs-realised volatility input, so treat them as a rough check, not proof.</p></section>`;
   },
 };
+
+
+function mlReport(r) {
+  const s = (r.ml || {}).summary || {};
+  if (!s.available) return `<section class="panel" style="margin-top:14px"><h3>ML model evaluation</h3><p class="mut">${esc(s.note || "not available")}</p></section>`;
+  const m = s.metrics, t = s.trading_oos, rows = Object.entries(t).map(([k, v]) => ({ k, ...v }));
+  const name = { baseline_always_M: "Baseline: always trade M", baseline_always_BEST: "Baseline: always trade best-score pick",
+    "ml_filter_M_p>0.5": "ML: trade M only when p > 50%", "ml_pick_best_variant_p>0.5": "ML: pick the variant with highest p (> 50%)",
+    "ml_pick_best_variant_p>0.55": "ML: pick highest p, only if > 55%" };
+  return `<section class="panel" style="margin-top:14px">
+    <h3>ML model evaluation <span class="tag ${s.enabled ? "conf" : "bad"}">${s.enabled ? "Passed gate — in use" : "Failed gate — off"}</span></h3>
+    <p class="mut">Gradient-boosted trees on ${s.n_rows} backtest trades; scored walk-forward on ${s.n_oos} later trades it never saw. Gate: ${esc(s.gate.rule)}.</p>
+    <div class="grid g4">
+      <div class="metric panel"><span class="v">${fmt(m.gbm.auc, 3)}</span><span class="k">AUC out of sample (0.50 = random; logistic baseline ${fmt(m.logreg.auc, 3)})</span></div>
+      <div class="metric panel"><span class="v">${fmt(m.gbm.brier, 3)}</span><span class="k">Brier (lower is better; always-base-rate ${fmt(m.base_rate.brier_if_always_base_rate, 3)})</span></div>
+      <div class="metric panel"><span class="v">${pct(m.gbm.accuracy, 0)}</span><span class="k">Accuracy (always-majority ${pct(m.base_rate.accuracy_if_always_majority, 0)})</span></div>
+      <div class="metric panel"><span class="v">${pct(m.base_rate.win_rate, 0)}</span><span class="k">Base win rate of trades</span></div>
+    </div>
+    ${table([{ h: "Out-of-sample policy", left: 1, f: x => esc(name[x.k] || x.k) }, { h: "Trades", f: x => fmt(x.trades, 0) },
+      { h: "P&L", f: x => signed(x.total) }, { h: "Win rate", f: x => pct(x.win_rate, 0) }, { h: "Max drawdown", f: x => signed(x.max_drawdown) }], rows)}
+    ${s.feature_importance ? `<p class="mut">Most useful inputs: ${s.feature_importance.filter(f => f[1] > 0).map(f => `${esc(f[0])} (${fmt(f[1], 3)})`).join(", ") || "none above zero"}.</p>` : ""}
+    <p class="mut">${esc(s.caveat || "")} Trained ${esc(s.trained_at || "")}.</p>
+  </section>`;
+}

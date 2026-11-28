@@ -164,6 +164,12 @@ async def _model_backtest_boot():
             for i in range(0, len(rows), 26):
                 log.info("BTTRADES %s %d %s", sym, i, json.dumps(rows[i:i + 26]))
         # comparison: the previous sigma-window distances on the same weeks
+        try:  # ML layer: walk-forward evaluation + release gate, then the final model for live use
+            from . import ml
+            rep = await asyncio.to_thread(ml.train_and_evaluate, r["trades"])
+            log.info("MLEVAL %s", json.dumps({k: rep.get(k) for k in ("n_rows", "n_oos", "metrics", "gate", "trading_oos", "feature_importance", "folds")}, default=str))
+        except Exception as e:  # noqa: BLE001
+            log.info("MLEVAL error %r", e)
         runs = [("pdf-w3", s)]  # comparison runs (pdf/sigma x ranking on/off) were done on 2026-11-24; see docs/STRATEGY_SPEC.md
         s2 = runs[-1][1]
         for k in ("A@0.96", "B@0.96", "D2"):
@@ -398,6 +404,12 @@ async def pdf_rulebook():
 @app.get("/api/pdf/summary", dependencies=[Depends(auth)])
 async def pdf_summary():
     return {**pdf_replay.summary(), "rules": PDF}
+
+
+@app.get("/api/ml/report", dependencies=[Depends(auth)])
+async def ml_report():
+    from . import ml
+    return service._clean({**ml.summary(), "recent_predictions": list(ml.STATE["recent"])[-50:]})
 
 
 @app.get("/api/backtest/model", dependencies=[Depends(auth)])
