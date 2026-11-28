@@ -240,3 +240,35 @@ def test_ml_walk_forward_has_no_lookahead_and_gate():
     assert rep["n_oos"] > 0 and "auc" in rep["metrics"]["gbm"] and "passed" in rep["gate"]
     for f in rep["folds"]:
         assert f["train_until"] <= (f["test_to"] if f["test_to"] != "end" else "9999")
+
+
+def test_adopt_from_picks_best_total_pnl_across_rules():
+    from app import service
+    saved = dict(service.ADOPTED)
+    cfg = {
+        "A@0.96": {"overall": {"trades": 600, "total": -49000, "max_drawdown": -58000, "win_rate": 0.46, "sharpe": -0.7}},
+        "M": {"overall": {"trades": 600, "total": -13000, "max_drawdown": -34000, "win_rate": 0.49, "sharpe": -0.2}},
+        "old:D2": {"overall": {"trades": 700, "total": 47000, "max_drawdown": -20000, "win_rate": 0.54, "sharpe": 0.4}},
+        "old:C@0.96": {"overall": {"trades": 700, "total": 90000, "max_drawdown": -10000, "win_rate": 0.6, "sharpe": 1}},  # excluded
+        "old:B@0.96": {"overall": {"trades": 50, "total": 99000, "max_drawdown": -1, "win_rate": 0.9, "sharpe": 2}},  # too few trades
+    }
+    try:
+        b = service.adopt_from(cfg)
+        assert b["key"] == "old:D2" and service.ADOPTED["dist"] == "sigma" and service.ADOPTED["variant"] == "D2"
+        cfg["M"]["overall"]["total"] = 47000; cfg["M"]["overall"]["max_drawdown"] = -15000  # tie on P&L -> smaller drawdown wins
+        assert service.adopt_from(cfg)["key"] == "M"
+        assert service._variant_of("old:A@0.97") == ("sigma", "A", 0.97)
+    finally:
+        service.ADOPTED.clear(); service.ADOPTED.update(saved)
+
+
+def test_old_sigma_rule_still_generates():
+    from app.engine import strategy as S_
+    from app.engine.portfolio import Params
+    from app import service, pdf_profile
+    S, T = 100.0, 4 / 365
+    q = synth_chain(S, 0.9, T, 1.0, 0.1, 1)
+    win, bands = service.sigma_window(0.9 * (T ** 0.5), pdf_profile.reference("ZZZZ")["metrics"])
+    c, err = S_.enumerate_candidates(q, S, T, Params(), "BULL", bands=win)
+    assert c, err
+    assert bands["up_band_pct"][0] < bands["up_band_pct"][1]

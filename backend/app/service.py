@@ -17,8 +17,53 @@ from . import decision as D
 ET = ZoneInfo("America/New_York")
 import json as _json
 from pathlib import Path as _Path
-# Adopted from the 52-week model backtest (user-approved 2026-11-22): best risk-adjusted inside the 95–98% range.
-ADOPTED = {"hedge_factor": 0.96, "variant": "A", "exit": "unwind at short-strike touch"}
+# Adopted strategy = the backtest variant with the best total P&L (tie-break: smaller max drawdown), re-chosen after every
+# backtest run (user instruction 2026-11-28: "adopt to better PNL"). Default until the boot backtest finishes = 27 Nov result.
+ADOPTED = {"key": "M", "variant": "M", "dist": "pdf", "hedge_factor": 0.96, "exit": "unwind at short-strike touch",
+           "total": -13587, "max_drawdown": -34472, "source": "27 Nov 2026 backtest (default until today's run finishes)",
+           "candidates": []}
+DIST_LABEL = {"pdf": "current rule (PDF distance by days to expiry, downside = upside)",
+              "sigma": "old rule (0.5–1.25σ of the expected move)"}
+
+
+def _variant_of(key):
+    """'old:A@0.97' -> ('sigma', 'A', 0.97); 'M' -> ('pdf', 'M', None)."""
+    dist = "sigma" if key.startswith("old:") else "pdf"
+    k = key[4:] if dist == "sigma" else key
+    v, _, h = k.partition("@")
+    return dist, v, (float(h) if h else None)
+
+
+def adopt_from(configs: dict, min_trades=100):
+    """configs: {key: {"overall": stats}} with old-rule keys prefixed 'old:'. Picks best total P&L, then smaller drawdown.
+    C (credit 1.5x debit) is excluded: rejected by the user's sizing rule (3 call / 6 put lots)."""
+    rows = []
+    for k, c in configs.items():
+        o = c.get("overall") or {}
+        dist, v, h = _variant_of(k)
+        if v == "C" or (o.get("trades") or 0) < min_trades:
+            continue
+        rows.append({"key": k, "dist": dist, "variant": v, "hedge_factor": h or 0.96, "total": o["total"],
+                     "max_drawdown": o["max_drawdown"], "win_rate": o["win_rate"], "sharpe": o.get("sharpe"), "trades": o["trades"]})
+    if not rows:
+        return None
+    rows.sort(key=lambda r: (-r["total"], -r["max_drawdown"]))
+    b = rows[0]
+    ADOPTED.update({k: b[k] for k in ("key", "variant", "dist", "hedge_factor", "total", "max_drawdown")})
+    ADOPTED.update(source=f"backtest run {datetime.now(timezone.utc).date().isoformat()}: best total P&L of {len(rows)} variants",
+                   profitable=b["total"] > 0, candidates=rows[:12])
+    return b
+
+
+def sigma_window(em_frac, rm):
+    """The old distance rule, kept so the backtest can compare it and adopt it if it wins."""
+    win = {"up": (0.5 * em_frac, 1.25 * em_frac), "down": (0.5 * em_frac, 1.25 * em_frac),
+           "up_mid": rm["up_sigma"]["median"] * em_frac, "down_mid": rm["down_sigma"]["median"] * em_frac}
+    bands = {"source": "old rule: 0.5–1.25σ of the expected move (adopted because it won the backtest)", "dte": None,
+             "up_target_pct": win["up_mid"], "down_target_pct": win["down_mid"],
+             "up_band_pct": [round(x, 4) for x in win["up"]], "down_band_pct": [round(x, 4) for x in win["down"]],
+             "up_sigma": rm["up_sigma"]["median"], "down_sigma": rm["down_sigma"]["median"], "rule": "sigma window"}
+    return win, bands
 PROFILES = _json.loads((_Path(__file__).parent / "data" / "ticker_profiles.json").read_text())
 
 
@@ -229,7 +274,11 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     atm_iv = ana["atm_iv"] or 0.5
     em_frac = atm_iv * math.sqrt(T)
     rm = ref["metrics"]
+    dist_rule = (opts.get("distance_rule") or ADOPTED["dist"]).lower()
     win, bands = distance_window(m["symbol"], em_frac, T)
+    if dist_rule == "sigma":
+        w2, b2 = sigma_window(em_frac, rm)
+        win, bands = w2, dict(b2, dte=bands["dte"])
     # Follow the sheet's direction for a ticker it traded consistently (>=75% one form, >=3 rows)
     forced_by_sheet = None
     if direction == "auto" and (ref.get("ticker_rows") or 0) >= 3 and ref.get("ticker_bull_share") is not None:
@@ -239,7 +288,8 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             direction, forced_by_sheet = "BEAR", f"bear form: the PDF traded {m['symbol']} that way in {1 - ref['ticker_bull_share']:.0%} of rows"
     if direction == "auto":  # adopted from the backtest: bull form (calls debit, puts 2x credit); trend-switching lost money
         direction, forced_by_sheet = "BULL", "bull form: adopted from the 52-week backtest (trend-based switching lost money)"
-    win, bands = credit_side_distance(win, bands, direction, (opts.get("credit_distance") or "match").lower())
+    if dist_rule != "sigma":
+        win, bands = credit_side_distance(win, bands, direction, (opts.get("credit_distance") or "match").lower())
     cands, err = S_.enumerate_candidates(quotes, S, T, p, direction, sigma_range=sig, bands=win, ref=ref)
     inst = m["hedges"]["instruments"][0] if m["hedges"]["instruments"] else None
     if opts.get("hedge_symbol"):
@@ -339,7 +389,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     from .synth_backtest import LAST as _BT
     cfgs = ((_BT.get("summary") or {}).get("configs") or {})
     for c in comps:
-        key = c["id"] if c["id"] in ("D1", "D2", "M") else f"{c['id']}@{p.hedge_factor:.2f}"
+        key = ("old:" if dist_rule == "sigma" else "") + (c["id"] if c["id"] in ("D1", "D2", "M") else f"{c['id']}@{p.hedge_factor:.2f}")
         bt = cfgs.get(key)
         if bt:
             o, t = bt["overall"], (bt["per_ticker"] or {}).get(m["symbol"])
@@ -350,8 +400,16 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
             c["backtest_note"] = "Rejected by backtest: credit 1.5× debit lost money in every run (14 tickers × 52 weeks)."
     for c in comps:
         c["pick"] = [x for x, ok in (("best_score", c["id"] == best_score["id"]), ("max_both_directions", c["id"] == two_id)) if ok]
-    rec = next(c for c in comps if c["id"] == "A")  # adopted from backtest: A (best risk-adjusted), not the ex-ante score
-    rec["adopted_note"] = f"Adopted from the 52-week backtest: variant A, hedge {p.hedge_factor:.0%}, unwind at short-strike touch."
+    # adopted from the backtest: the variant with the best total P&L (see adopt_from); BEST = this week's best-score row
+    want = best_score["id"] if ADOPTED["variant"] == "BEST" else ADOPTED["variant"]
+    if want == "M" and not any(c["id"] == "M" for c in comps):
+        want = "A"  # M picked the same legs as A this week
+    rec = next((c for c in comps if c["id"] == want), None) or next(c for c in comps if c["id"] == "A")
+    rec["adopted_note"] = (f"Adopted from the 52-week backtest: {ADOPTED['key']} ({DIST_LABEL[ADOPTED['dist']]}), best total P&L "
+                           f"{ADOPTED['total']:+,.0f} with max drawdown {ADOPTED['max_drawdown']:,.0f}; hedge {p.hedge_factor:.0%}, unwind at short-strike touch."
+                           + ("" if ADOPTED.get("profitable", ADOPTED["total"] > 0) else " No variant was profitable in the backtest: this is the least-bad one, not a proven edge."))
+    for c in comps:
+        c["adopted"] = c is rec
     trend = ana["trend"]["label"]
     risks = [
         f"Beyond ${max(l.strike for l in legs if l.kind == 'C'):g} (upside) or below ${min(l.strike for l in legs if l.kind == 'P'):g} (downside) the futures leg is no longer offset by option payoff."
@@ -376,6 +434,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "evaluation": ev, "funding": funding, "market_making": mm,
         "params": asdict(p), "checks": checks,
         "comparison": comps, "recommended": rec["id"],
+        "adopted": dict(ADOPTED) | {"distance_rule": dist_rule, "label": DIST_LABEL[dist_rule]},
         "picks": {"best_score": best_score["id"], "max_both_directions": two_id},
         "recommendation": {
             "suggested": rec["label"], "id": rec["id"],

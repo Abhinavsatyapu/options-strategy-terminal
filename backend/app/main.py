@@ -110,7 +110,7 @@ async def _ivrv(sym, bars):
     return 1.15, None, None
 
 
-async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pdf", dist_weight=3.0):
+async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pdf", dist_weight=3.0, cache=None):
     from . import synth_backtest as SB
     from .providers import yahoo
     import logging, time as _t
@@ -119,8 +119,13 @@ async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pd
     for sym in tickers:
         t0 = _t.time()
         try:
-            bars = await asyncio.wait_for(yahoo.daily(sym, "2y"), 40)
-            r, iv, rv = await asyncio.wait_for(_ivrv(sym, bars), 40)
+            if cache is not None and sym in cache:  # same prices and IV/RV for every rule -> like-for-like comparison
+                bars, r, iv, rv = cache[sym]
+            else:
+                bars = await asyncio.wait_for(yahoo.daily(sym, "2y"), 40)
+                r, iv, rv = await asyncio.wait_for(_ivrv(sym, bars), 40)
+                if cache is not None:
+                    cache[sym] = (bars, r, iv, rv)
             per[sym] = await asyncio.to_thread(SB.run_ticker, sym, bars, r, weeks, None, mode, dist, dist_weight)
             log.info("BTPROG %s bars=%d ivrv=%.2f trades=%d secs=%.1f", sym, len(bars), r, len(per[sym]), _t.time() - t0)
             meta[sym] = {"ivrv": round(r, 2), "iv_now": iv, "rv_now": rv, "bars": len(bars), "from": bars[0]["date"], "to": bars[-1]["date"]}
@@ -131,6 +136,8 @@ async def run_model_backtest(tickers=BT_TICKERS, weeks=52, mode="bull", dist="pd
     MODEL_BT.setdefault("modes", {})[f"{mode}-{dist}"] = {"summary": summ, "meta": meta}
     if mode == "bull" and dist == "pdf":
         SB.LAST.clear(); SB.LAST.update({"summary": summ, "meta": meta, "at": now_iso()})
+    elif mode == "bull" and dist == "sigma" and SB.LAST.get("summary"):  # old rule on the same data, keys prefixed "old:"
+        SB.LAST["summary"]["configs"].update({f"old:{k}": v for k, v in summ["configs"].items()})
     MODEL_BT.update({"mode": mode, "at": now_iso(), "meta": meta, "summary": summ, "trades": per, "weeks": weeks,
                      "method": SB.__doc__})
     return MODEL_BT
@@ -141,10 +148,25 @@ async def _model_backtest_boot():
     log = logging.getLogger("uvicorn.error")
     await asyncio.sleep(20)
     log.info("BTSTART model backtest")
+    from . import synth_backtest as SB
     try:
         mode = "bull"
-        r = await run_model_backtest(mode=mode)
+        cache = {}
+        r = await run_model_backtest(mode=mode, cache=cache)
         s = r["summary"]
+        trades_pdf = r["trades"]
+        try:  # old sigma rule on identical prices / IV-RV, then adopt the variant with the best total P&L
+            ro = await run_model_backtest(mode=mode, dist="sigma", cache=cache)
+            so = ro["summary"]
+            for k in so["ranking"]:
+                o = dict(so["configs"][k]["overall"]); o.pop("hold_to_expiry", None)
+                log.info("BTCFG %s old:%s %s", mode, k, json.dumps(o))
+        except Exception as e:  # noqa: BLE001
+            log.info("BTOLD error %r", e)
+        b = service.adopt_from(SB.LAST["summary"]["configs"])
+        log.info("BTADOPT %s", json.dumps({k: v for k, v in service.ADOPTED.items()}, default=str))
+        r = dict(r, trades=trades_pdf, summary=s)
+        MODEL_BT.update(trades=trades_pdf, summary=SB.LAST["summary"], adopted=service.ADOPTED)
         log.info("BTMETA %s", json.dumps(r["meta"]))
         log.info("BTRANK %s", json.dumps(s["ranking"]))
         for k in s["ranking"]:
@@ -410,6 +432,12 @@ async def pdf_summary():
 async def ml_report():
     from . import ml
     return service._clean({**ml.summary(), "recent_predictions": list(ml.STATE["recent"])[-50:]})
+
+
+@app.get("/api/backtest/adoption", dependencies=[Depends(auth)])
+async def backtest_adoption():
+    """Which strategy is adopted and why: every variant (current and old rule) ranked by total P&L on the same data."""
+    return service._clean(service.ADOPTED)
 
 
 @app.get("/api/backtest/model", dependencies=[Depends(auth)])

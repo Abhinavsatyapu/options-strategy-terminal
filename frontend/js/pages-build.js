@@ -162,9 +162,10 @@ OSIT.pages.compare = {
       </div>
       <p class="mut">Best = highest score: the smaller of the two target profits plus half the worst loss within ±2σ, per dollar of capital — profit in both directions, penalised for downside.</p>
     </section>
+    ${adoptionPanel(r)}
     ${mlReport(r)}
     <section class="panel" style="margin-top:14px">${table([
-      { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === r.recommended ? ' <span class="tag">Backtest-adopted</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
+      { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === r.recommended ? ' <span class="tag conf">★ Adopted (best backtest P&amp;L)</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
       { h: "Configuration", left: 1, k: "label" }, { h: "Legs", left: 1, f: x => `<span class="mut">${esc(x.legs.join("  "))}</span>` },
       { h: "Futures", f: x => qtyS(x.futures_qty) }, { h: "Net premium", f: x => signed(x.net_premium) }, { h: "Capital", f: x => money(x.capital_required) },
       { h: "Net Δ", f: x => fmt(x.greeks.delta, 1) }, { h: "Θ/day", f: x => signed(x.greeks.theta, 2) }, { h: "Vega", f: x => signed(x.greeks.vega, 2) },
@@ -177,10 +178,25 @@ OSIT.pages.compare = {
       { h: "Worst week", f: x => x.backtest ? signed(x.backtest.worst) : "" },
       { h: "Forecast error at target", f: x => x.backtest && x.backtest.prediction_error != null ? money(x.backtest.prediction_error) : "" },
       { h: "This ticker (52 wk)", f: x => x.backtest && x.backtest.ticker_total != null ? signed(x.backtest.ticker_total) : "" }], c, "compare-table", x => x.id === best.id ? "best-row" : two && x.id === two.id ? "best-row two-row" : "")}
-      <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p class="mut">"Backtest-adopted" marks variant A, chosen from the 22 Nov backtest. Backtest figures are model-priced (real stock prices, modelled option prices) and re-run at each restart; they swing with the implied-vs-realised volatility input, so treat them as a rough check, not proof.</p></section>`;
+      <p class="mut">Score = ${esc(c[0].score_formula)}. Hedge efficiency = share of option delta removed by the futures. </p><p class="mut">"Adopted" marks the variant with the best total backtest P&amp;L (smaller max drawdown breaks ties), re-chosen after every backtest run. Backtest figures are model-priced (real stock prices, modelled option prices) and re-run at each restart; they swing with the implied-vs-realised volatility input, so treat them as a rough check, not proof.</p></section>`;
   },
 };
 
+
+function adoptionPanel(r) {
+  const a = r.adopted; if (!a) return "";
+  const rule = k => k.startsWith("old:") ? "Old (σ window)" : "Current (PDF by DTE)";
+  const name = k => k.replace("old:", "").replace("@", " ").replace(/ 0\.(\d\d)$/, " $1%");
+  const rows = a.candidates || [];
+  return `<section class="panel" style="margin-top:14px">
+    <h3>★ Adopted strategy: ${esc(name(a.key))} · ${esc(rule(a.key))} <span class="tag ${a.total > 0 ? "conf" : "bad"}">${a.total > 0 ? "profitable in backtest" : "least-bad, not profitable"}</span></h3>
+    <p class="mut">Chosen automatically: best total P&amp;L across old and current rules, both run on the same prices and volatility inputs (${esc(a.source)}). Changes by itself if a later run finds a better one.</p>
+    ${rows.length ? table([
+      { h: "", left: 1, f: x => x.key === a.key ? "<strong>★</strong>" : "" }, { h: "Variant", left: 1, f: x => esc(name(x.key)) }, { h: "Distance rule", left: 1, f: x => rule(x.key) },
+      { h: "Total P&L", f: x => signed(x.total) }, { h: "Max drawdown", f: x => signed(x.max_drawdown) }, { h: "Win rate", f: x => pct(x.win_rate, 0) },
+      { h: "Sharpe", f: x => fmt(x.sharpe, 2) }, { h: "Trades", f: x => fmt(x.trades, 0) }], rows, "", x => x.key === a.key ? "best-row" : "") : '<p class="mut">Backtest still running after restart (about 15–25 min).</p>'}
+  </section>`;
+}
 
 function mlReport(r) {
   const s = (r.ml || {}).summary || {};
