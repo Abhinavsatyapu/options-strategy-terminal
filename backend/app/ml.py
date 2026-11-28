@@ -143,7 +143,7 @@ def walk_forward(X, y, meta, folds=5, start=0.5):
              "ml_pick_best_variant_p>0.55": _book([max(g, key=lambda m: m["p"]) for g in by_week.values() if max(m["p"] for m in g) > 0.55])}
     best_base = max(books["baseline_always_M"]["total"], books["baseline_always_BEST"]["total"])
     best_ml_key = max((k for k in books if k.startswith("ml_")), key=lambda k: books[k]["total"])
-    passed = metrics["gbm"]["auc"] >= GATE["min_auc"] and books[best_ml_key]["total"] > best_base
+    passed = bool(metrics["gbm"]["auc"] >= GATE["min_auc"] and books[best_ml_key]["total"] > best_base)
     gate = {"passed": passed, "rule": f"out-of-sample AUC >= {GATE['min_auc']} and ML trading P&L > best baseline",
             "auc": metrics["gbm"]["auc"], "best_ml_policy": best_ml_key, "best_ml_total": books[best_ml_key]["total"],
             "best_baseline_total": best_base}
