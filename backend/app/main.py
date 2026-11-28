@@ -149,6 +149,22 @@ async def _model_backtest_boot():
     await asyncio.sleep(20)
     log.info("BTSTART model backtest")
     from . import synth_backtest as SB
+    import os
+    done = asyncio.Event()
+
+    async def _keepalive():  # Render's free plan sleeps after 15 min without inbound requests; ping ourselves via the public URL
+        url = os.environ.get("RENDER_EXTERNAL_URL")
+        if not url:
+            return
+        import httpx
+        while True:  # always on: the selftest loop and live monitoring need the server awake (fits the 750 free hours/month)
+            try:
+                async with httpx.AsyncClient(timeout=20) as c:
+                    await c.get(url.rstrip("/") + "/api/health")
+            except Exception:  # noqa: BLE001
+                pass
+            await asyncio.sleep(240)
+    ka = asyncio.create_task(_keepalive())
     try:
         mode = "bull"
         cache = {}
@@ -207,6 +223,9 @@ async def _model_backtest_boot():
         log.info("BTCMPTICK %s A@0.96 %s", "/".join(t for t, _ in runs), json.dumps(cmp))
     except Exception as e:  # noqa: BLE001
         log.info("BTERROR %s %s", e, traceback.format_exc()[-800:])
+    finally:
+        done.set()
+        log.info("BTDONE")
 
 
 async def _selftest(symbols=("HOOD", "AAPL")):

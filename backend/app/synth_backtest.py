@@ -171,7 +171,7 @@ def build_configs(S, T, iv, p, ref, direction="BULL", symbol=None, dist="pdf", d
         return None, err
     best = cands[0]
     out = {"A": (_resize(best["legs"], 3, 6, direction), best)}
-    out["_pool"] = [(_resize(c["legs"], 3, 6, direction), c, i) for i, c in enumerate(cands[:POOL_SIZE])]  # ML candidate pool
+    out["_pool"] = [] if dist != "pdf" else [(_resize(c["legs"], 3, 6, direction), c, i) for i, c in enumerate(cands[:POOL_SIZE])]  # ML candidate pool
     keyA = {(l.kind, l.strike) for l in best["legs"]}
     alt = next((c for c in cands[1:] if len({(l.kind, l.strike) for l in c["legs"]} ^ keyA) >= 4), None)
     if alt:
