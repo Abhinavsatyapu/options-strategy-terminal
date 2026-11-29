@@ -23,6 +23,8 @@ async def options_all(symbol: str) -> dict:
             if name == "alphavantage":
                 if not av.enabled():
                     raise ProviderError("no API key")
+                if not settings.alphavantage_premium:
+                    raise ProviderError("free Alpha Vantage key kept for the earnings calendar (options need a premium key); not needed")
                 c = await av.options_all(symbol)
             elif name == "marketdata":
                 if not marketdata.enabled():
@@ -212,7 +214,7 @@ async def stock_quote(symbol: str) -> dict:
     order = []
     if tradier.enabled():
         order.append(("tradier", tradier.quote))
-    if av.enabled():
+    if av.enabled() and settings.alphavantage_premium:  # free keys are kept for the earnings calendar
         order.append(("alphavantage", av.quote))
     order += [("cboe", cboe.quote), ("yahoo", yahoo.quote)]
     best = None
@@ -236,11 +238,11 @@ async def stock_quote(symbol: str) -> dict:
 async def daily(symbol: str) -> dict:
     errors = {}
     order = []
-    if av.enabled():
-        order.append(("alphavantage", av.daily))
     if tradier.enabled():
         order.append(("tradier", tradier.daily))
     order.append(("yahoo", yahoo.daily))
+    if av.enabled():
+        order.append(("alphavantage", av.daily))  # fallback only (free key: ~25 calls/day)
     for name, fn in order:
         try:
             b = await fn(symbol)

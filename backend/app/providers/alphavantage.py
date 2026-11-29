@@ -100,13 +100,24 @@ async def daily(symbol: str) -> list[dict]:
     return await CACHE.get(("av_d", symbol), 3600, fetch)
 
 
-async def earnings(symbol: str) -> list[dict]:
+async def _earnings_all() -> dict:
+    """Every company's earnings date in the next 3 months, in ONE call (cached 12 h) — fits the free key's daily limit."""
     async def fetch():
-        t = await _get({"function": "EARNINGS_CALENDAR", "symbol": symbol, "horizon": "3month"}, as_text=True)
+        t = await _get({"function": "EARNINGS_CALENDAR", "horizon": "3month"}, as_text=True)
         rows = list(csv.DictReader(io.StringIO(t)))
-        return [{"type": "Earnings", "date": r.get("reportDate"), "time": r.get("timeOfTheDay"),
-                 "estimate": r.get("estimate")} for r in rows if r.get("reportDate")]
-    return await CACHE.get(("av_e", symbol), 6 * 3600, fetch)
+        if not rows or "symbol" not in rows[0]:
+            raise ProviderError(f"earnings calendar: unexpected reply {t[:120]!r}")
+        out = {}
+        for r in rows:
+            if r.get("reportDate"):
+                out.setdefault(r["symbol"].upper(), []).append({"type": "Earnings", "date": r["reportDate"],
+                                                               "time": r.get("timeOfTheDay"), "estimate": r.get("estimate")})
+        return out
+    return await CACHE.get(("av_e_all",), 12 * 3600, fetch)
+
+
+async def earnings(symbol: str) -> list[dict]:
+    return sorted((await _earnings_all()).get(symbol.upper(), []), key=lambda e: e["date"])
 
 
 async def historical_options(symbol: str, date: str) -> list[dict]:

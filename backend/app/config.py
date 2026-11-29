@@ -20,6 +20,7 @@ class Settings:
     tradier_token: str = os.getenv("TRADIER_TOKEN", "")
     eulerpool_key: str = os.getenv("EULERPOOL_API_KEY", "")
     tradier_sandbox: bool = _b(os.getenv("TRADIER_SANDBOX"), False)
+    alphavantage_premium: bool = _b(os.getenv("ALPHAVANTAGE_PREMIUM"), False)  # free key = ~25 calls/day: earnings only
     options_providers: list = field(default_factory=lambda: [x.strip() for x in os.getenv("OPTIONS_PROVIDERS", "marketdata,alpaca,alphavantage,tradier,eulerpool,cboe").split(",") if x.strip()])
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./osit.db")
     app_password: str = os.getenv("APP_PASSWORD", "")
