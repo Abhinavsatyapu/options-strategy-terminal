@@ -218,6 +218,19 @@ def _ml_block(m, ana, T, comps, picks):
     return out
 
 
+def bt_per_ticker():
+    """52-week backtest by ticker: PDF version (A at 96%) against M, with the same prices, sizing and exit rule."""
+    from . import synth_backtest as SB
+    cfg = ((SB.LAST.get("summary") or {}).get("configs") or {})
+    a, mm = (cfg.get("A@0.96") or {}).get("per_ticker") or {}, (cfg.get("M") or {}).get("per_ticker") or {}
+    if not a:
+        return None
+    pick = lambda s: s and {k: s.get(k) for k in ("trades", "total", "win_rate", "max_drawdown", "worst", "sharpe")}
+    rows = [{"ticker": t, "pdf": pick(a.get(t)), "m": pick(mm.get(t))} for t in sorted(set(a) | set(mm))]
+    return {"at": SB.LAST.get("at"), "rows": rows,
+            "totals": {"pdf": pick((cfg.get("A@0.96") or {}).get("overall")), "m": pick((cfg.get("M") or {}).get("overall"))}}
+
+
 def ml_candidate_pick(m, ana, T, cands, S, p, inst, fut_px, n, scan=12):
     """ML pick: among the top PDF-valid candidates (current rules), the 4 legs + futures the candidate model rates most
     likely to profit. Always computed; it is the recommendation only when the model passed its release gate."""
@@ -480,6 +493,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "params": asdict(p), "checks": checks,
         "comparison": comps, "recommended": rec["id"],
         "adopted": dict(ADOPTED) | {"distance_rule": dist_rule, "label": DIST_LABEL[dist_rule]},
+        "bt_per_ticker": bt_per_ticker(),
         "picks": {"best_score": best_score["id"], "max_both_directions": two_id, "ml": "ML" if ml_pick else None},
         "pdf_record": pdf_profile.record_summary(m["symbol"]),
         "recommendation": {

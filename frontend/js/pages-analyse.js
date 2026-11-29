@@ -459,6 +459,7 @@ function pickCard(x, title, why, cls, hi, r) {
       <div><span class="k">Worst within ±2σ · capital</span><span class="v">${signed(x.loss_within_2sigma)}</span>
         <span class="mut">${money(x.capital_required)} · θ ${signed(x.greeks.theta, 2)}/day · score ${fmt(x.score, 2)}</span></div>
     </div>
+    ${r ? btLine(r, x.id) : ""}
     ${r ? mlLine(r, x.id) : ""}
     <p class="mut">${why}</p>
   </section>`;
@@ -543,3 +544,10 @@ function provState(x) {
   return '<span class="neg">failed</span>';
 }
 function provRank(x) { const s = provState(x); return s.includes("ok") ? 0 : s.includes("failed") ? 1 : 2; }
+
+function btLine(r, id) {
+  const b = r.bt_per_ticker; if (!b || !["A", "M"].includes(id)) return "";
+  const row = b.rows.find(x => x.ticker === r.symbol), s = row && (id === "A" ? row.pdf : row.m);
+  if (!s) return `<p class="mut">52-week backtest: ${esc(r.symbol || "")} isn't in the backtest list yet.</p>`;
+  return `<p><span class="k">52-week backtest on ${esc(r.symbol)}:</span> ${signed(s.total)} · win rate ${pct(s.win_rate, 0)} · ${s.trades} trades · max drawdown ${signed(s.max_drawdown)}</p>`;
+}

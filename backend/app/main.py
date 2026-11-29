@@ -95,7 +95,7 @@ async def _selftest_loop():
         await asyncio.sleep(1800)
 
 
-BT_TICKERS = ("HOOD", "NBIS", "CRCL", "PLTR", "BE", "MSTR", "AMD", "INTC", "CRWV", "AAPL", "NVDA", "TSLA", "META", "COIN")
+BT_TICKERS = ("SNDK", "HOOD", "NBIS", "CRCL", "PLTR", "BE", "MSTR", "AMD", "INTC", "CRWV", "AAPL", "NVDA", "TSLA", "META", "COIN")
 MODEL_BT: dict = {}
 
 

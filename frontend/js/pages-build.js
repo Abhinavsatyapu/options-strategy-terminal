@@ -163,6 +163,7 @@ OSIT.pages.compare = {
       <p class="mut">Best = highest score: the smaller of the two target profits plus half the worst loss within ±2σ, per dollar of capital — profit in both directions, penalised for downside.</p>
     </section>
     ${pdfStrategyPanel(r)}
+    ${perTickerPanel(r)}
     ${adoptionPanel(r)}
     ${mlReport(r)}
     <section class="panel" style="margin-top:14px">${table([
@@ -183,6 +184,30 @@ OSIT.pages.compare = {
   },
 };
 
+
+function perTickerPanel(r) {
+  const b = r.bt_per_ticker;
+  if (!b) return `<section class="panel" style="margin-top:14px"><h3>Backtest by ticker: ★★★ PDF version vs ★ M</h3><p class="mut">The 52-week backtest runs after each restart (about 30 minutes). This table fills in when it finishes.</p></section>`;
+  const cell = s => s ? `${signed(s.total)} <span class="mut">(${pct(s.win_rate, 0)}, ${s.trades})</span>` : "—";
+  const better = x => {
+    if (!x.pdf || !x.m) return "—";
+    const d = x.m.total - x.pdf.total;
+    if (Math.abs(d) < 150) return '<span class="mut">about the same</span>';
+    return d > 0 ? '<strong>★ M</strong>' : '<strong class="gold-stars">★★★ PDF</strong>';
+  };
+  const rows = b.rows.slice().sort((p, q) => ((q.m || {}).total ?? -1e9) - ((p.m || {}).total ?? -1e9));
+  const t = b.totals;
+  return `<section class="panel" style="margin-top:14px">
+    <h3>Backtest by ticker: <span class="gold-stars">★★★</span> PDF version vs ★ M</h3>
+    <p class="mut">52 weekly trades per ticker, same prices, 3 call / 6 put lots, 96% hedge, unwind at a short-strike touch. Cells show P&amp;L (win rate, trades). Run ${esc((b.at || "").slice(0, 16).replace("T", " "))} UTC.</p>
+    ${table([{ h: "Ticker", left: 1, f: x => x.ticker === r.symbol ? `<strong>${esc(x.ticker)} ◀</strong>` : esc(x.ticker) },
+      { h: "★★★ PDF version", f: x => cell(x.pdf) }, { h: "★ M", f: x => cell(x.m) },
+      { h: "Max drawdown PDF / M", f: x => `${signed((x.pdf || {}).max_drawdown)} / ${signed((x.m || {}).max_drawdown)}` },
+      { h: "Better", f: better }],
+      rows.concat([{ ticker: "Total", pdf: t.pdf, m: t.m }]), "", x => x.ticker === r.symbol ? "best-row" : x.ticker === "Total" ? "two-row" : "")}
+    <p class="mut">"About the same" means within $150, which includes tickers where both methods pick the identical trade.</p>
+  </section>`;
+}
 
 function adoptionPanel(r) {
   const a = r.adopted; if (!a) return "";
