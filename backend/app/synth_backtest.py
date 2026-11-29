@@ -334,3 +334,58 @@ def summarise(per_ticker: dict):
     rank = sorted(by_cfg, key=lambda k: (-(by_cfg[k]["overall"]["sharpe"] or -9), -by_cfg[k]["overall"]["tickers_profitable"],
                                          -by_cfg[k]["overall"]["total"]))
     return {"ranking": rank, "configs": by_cfg}
+
+
+def replay_pdf(records, bars_by_ticker, ivrv_by_ticker):
+    """Replay every setup in the user's PDF (its exact legs, entry prices and futures) on the real daily price path,
+    with the same engine and exit rule as the backtest (unwind at a short-strike touch, else hold to expiry).
+    Closed setups are also compared with the P&L the PDF records."""
+    p = Params(r=0.04)
+    out, skipped = [], []
+    for r in records:
+        bars = bars_by_ticker.get(r["tkr"])
+        if not bars:
+            skipped.append((r["tkr"], r["date"], "no price history")); continue
+        idx = [i for i, b in enumerate(bars) if b["date"] <= r["date"]]
+        ix = [i for i, b in enumerate(bars) if b["date"] <= r["exp"]]
+        if not idx or not ix or ix[-1] <= idx[-1] or bars[ix[-1]]["date"] < r["exp"]:
+            skipped.append((r["tkr"], r["date"], "expiry not in price history")); continue
+        a, b_ = idx[-1], ix[-1]
+        S0 = r.get("fute") or bars[a]["close"]
+        k = S0 / bars[a]["close"]  # align the stock path to the PDF's entry futures price
+        path = [dict(x, open=x["open"] * k, high=x["high"] * k, low=x["low"] * k, close=x["close"] * k) for x in bars]
+        rv = hist_vol([x["close"] for x in bars[: a + 1]], 20) or 0.6
+        iv = max(0.15, min(3.0, rv * ivrv_by_ticker.get(r["tkr"], 1.0)))
+        T = max(1, (date.fromisoformat(r["exp"]) - date.fromisoformat(bars[a]["date"])).days) / 365
+        legs = []
+        for l in r["legs"]:
+            m = bs.price(l["type"], S0, l["strike"], T, _vol(iv, l["strike"], S0))
+            px = l.get("price")
+            if px is None:
+                hs = max(SPREAD_MIN, m * SPREAD_PCT) / 2
+                bid, ask = m - hs, m + hs
+            else:
+                bid = ask = px  # the PDF's own entry price
+            legs.append(Leg(kind=l["type"], strike=l["strike"], qty=l["qty"], entry=px if px is not None else m, bid=bid, ask=ask))
+        if not any(l.kind == "C" and l.qty < 0 for l in legs) or not any(l.kind == "P" and l.qty < 0 for l in legs):
+            skipped.append((r["tkr"], r["date"], "no short call or short put")); continue
+        fq = r.get("futq") or 0
+        pnl, why, xd, xs = _simulate(legs, fq, path, a, b_, S0, iv, p)
+        hold, _, _, _ = _simulate(legs, fq, path, a, b_, S0, iv, p, exit_rule=False)
+        out.append({"tkr": r["tkr"], "date": r["date"], "exp": r["exp"], "status": r.get("status"), "pdf_booked": r.get("booked"),
+                    "pnl": round(pnl), "hold": round(hold), "exit": why, "exit_date": xd, "inv": r.get("inv"),
+                    "pdf_prices": all(l.get("price") is not None for l in r["legs"])})
+    def stats(rows, key="pnl"):
+        v = [x[key] for x in rows]
+        if not v:
+            return None
+        eq = pk = dd = 0.0
+        for x in sorted(rows, key=lambda x: x["date"]):
+            eq += x[key]; pk = max(pk, eq); dd = min(dd, eq - pk)
+        return {"trades": len(v), "total": round(sum(v)), "win_rate": round(sum(1 for x in v if x > 0) / len(v), 3),
+                "avg": round(sum(v) / len(v)), "worst": min(v), "best": max(v), "max_drawdown": round(dd)}
+    closed = [x for x in out if x["status"] == "CLOSED" and x["pdf_booked"] is not None]
+    return {"all": stats(out), "all_hold": stats(out, "hold"), "open_only": stats([x for x in out if x["status"] != "CLOSED"]),
+            "closed_replayed": stats(closed), "closed_pdf_recorded": stats(closed, "pdf_booked"),
+            "closed_same_sign": round(sum(1 for x in closed if (x["pnl"] > 0) == (x["pdf_booked"] > 0)) / len(closed), 3) if closed else None,
+            "skipped": skipped, "rows": out}

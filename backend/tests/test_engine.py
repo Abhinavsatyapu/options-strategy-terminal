@@ -295,3 +295,23 @@ def test_user_pdf_trades_become_training_rows():
     closed = [r for r in pdf_profile.RECS if r.get("status") == "CLOSED" and r.get("booked") is not None]
     assert len(y) + skipped == len(closed) and len(y) >= 30
     assert all(m["w"] == ml.USER_WEIGHT and m["src"] == "user" for m in meta) and len(X[0]) == len(ml.POOL_FEATURES)
+
+
+def test_replay_pdf_setups_on_price_path():
+    import math, random
+    from datetime import date, timedelta
+    from app import synth_backtest as B, pdf_profile
+    def path(S, seed):
+        random.seed(seed); bars = []; d = date(2026, 6, 1); px = S
+        while d < date(2026, 11, 1):
+            d += timedelta(days=1)
+            if d.weekday() > 4:
+                continue
+            c = px * math.exp(random.gauss(0, 0.5 / math.sqrt(252)))
+            bars.append({"date": d.isoformat(), "open": px, "high": max(px, c) * 1.005, "low": min(px, c) * 0.995, "close": c}); px = c
+        return bars
+    tick = sorted({r["tkr"] for r in pdf_profile.RECS})
+    rp = B.replay_pdf(pdf_profile.RECS, {t: path(100, i) for i, t in enumerate(tick)}, {})
+    assert rp["all"]["trades"] + len(rp["skipped"]) == len(pdf_profile.RECS)
+    assert rp["closed_replayed"]["trades"] == rp["closed_pdf_recorded"]["trades"] > 30
+    assert all(x["exit"] for x in rp["rows"])

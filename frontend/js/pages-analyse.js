@@ -473,15 +473,21 @@ function picksBlock(r) {
 
 function pdfStrategyPanel(r) {
   const p = r.pdf_record; if (!p) return "";
-  const t = p.this_ticker;
+  const t = p.this_ticker, rp = p.replay || {}, all = rp.all, op = rp.open_only, cr = rp.closed_replayed;
   return `<section class="panel pdf-gold" style="margin-bottom:14px">
-    <h3><span class="gold-stars" aria-label="three stars">★★★</span> Your PDF strategy — real trades</h3>
+    <h3><span class="gold-stars" aria-label="three stars">★★★</span> PDF strategy — real booked trades</h3>
     <div class="grid g4">
-      <div class="metric panel"><span class="v pos">${signed(p.booked_total)}</span><span class="k">Booked on ${p.closed} closed trades (${p.first} to ${p.last})</span></div>
+      <div class="metric panel"><span class="v pos">${signed(p.booked_total)}</span><span class="k">Booked profit on ${p.closed} closed trades (${p.first} to ${p.last})</span></div>
       <div class="metric panel"><span class="v">${p.winners}/${p.closed}</span><span class="k">Closed trades in profit</span></div>
       <div class="metric panel"><span class="v">${signed(p.avg_booked)}</span><span class="k">Average per closed trade (${pct(p.return_per_trade, 1)} of investment)</span></div>
       <div class="metric panel"><span class="v">${t ? signed(t.booked_total) : "—"}</span><span class="k">${t ? `${esc(r.symbol || "")}: ${t.closed} closed, ${t.open} open` : "This ticker"}</span></div>
     </div>
-    <p class="mut">Best recorded results of any approach in the terminal, with active management. ${p.open} of ${p.trades} trades are still open in the PDF with no result, so the win rate and drawdown aren't known yet; add those outcomes to measure them and to train the ML on losses as well as wins.</p>
+    <p class="mut">Best recorded results of any approach in the terminal. ${p.open} of ${p.trades} trades have no closing result in the PDF.</p>
+    ${all ? `<h3 style="margin-top:10px">All ${all.trades} PDF setups replayed on the real price path (same engine and exit rule as the backtest)</h3>
+    ${table([{ h: "", left: 1, f: x => x.n }, { h: "Trades", f: x => fmt(x.s.trades, 0) }, { h: "Total P&L", f: x => signed(x.s.total) },
+      { h: "Win rate", f: x => pct(x.s.win_rate, 0) }, { h: "Max drawdown", f: x => signed(x.s.max_drawdown) }],
+      [{ n: "All setups, replayed", s: all }, op && { n: "Open in PDF, replayed", s: op }, cr && { n: "Closed, replayed", s: cr },
+       rp.closed_pdf_recorded && { n: "Closed, booked in PDF (real)", s: rp.closed_pdf_recorded }].filter(Boolean))}
+    <p class="mut">The replay uses the PDF's own legs, entry prices and futures, but models the exit at a short-strike touch or expiry. Booked trades were closed earlier at real prices, so the gap between the last two rows shows what real execution added.</p>` : ""}
   </section>`;
 }

@@ -102,6 +102,11 @@ def record_summary(symbol=None):
            "winners": sum(1 for x in b if x > 0), "return_per_trade": round(sum(b) / inv, 4) if inv else None,
            "first": min((r["date"] for r in RECS), default=None), "last": max((r["date"] for r in RECS), default=None),
            "tickers": sorted({r["tkr"] for r in RECS})}
+    from . import synth_backtest as _SB
+    rp = _SB.LAST.get("pdf_replay")
+    if rp:
+        out["replay"] = {k: v for k, v in rp.items() if k not in ("rows", "skipped")}
+        out["replay_skipped"] = len(rp.get("skipped") or [])
     if symbol:
         mine = [r for r in closed if r["tkr"] == symbol.upper()]
         out["this_ticker"] = {"closed": len(mine), "booked_total": round(sum(r["booked"] for r in mine), 2),

@@ -27,7 +27,7 @@ POOL_FEATURES = ["rv20", "rv5", "ivrv", "ret5", "ret20", "sma_gap", "atr_pct", "
                  "c_theta_pos", "c_width_call", "c_width_put", "bear_form"]
 GATE = {"min_auc": 0.55, "min_last_fold_auc": 0.52}
 POOL_MODE = True    # train the candidate (structure-picking) model; False = the older variant-level model
-USER_WEIGHT = 3.0   # each real trade from the user's PDF counts as 3 backtest rows
+USER_WEIGHT = 3.0   # real booked trades from the user's PDF count as 3 backtest rows
 STATE: dict = {"model": None, "champion": None, "report": None, "enabled": False, "recent": deque(maxlen=200)}
 
 
@@ -281,7 +281,7 @@ def walk_forward(X, y, meta, folds=5, start=0.5, policy_variant="M", feats=None,
             ps += list(mdl.predict_proba([X[i] for i in us if meta[i]["t"] == t])[:, 1])
         user_check = {"n": len(us), "all_winners": all(y[i] == 1 for i in us), "mean_p": round(float(st.mean(ps)), 3),
                       "share_above_50": round(sum(1 for p in ps if p > 0.5) / len(ps), 3), "backtest_base_rate": round(base, 3),
-                      "note": "Your closed PDF trades (all booked profits). A useful model should rate them above the base rate."}
+                      "note": "Real closed trades from your PDF (all booked profits). A useful model should rate them above the base rate."}
     imp = None
     try:
         from sklearn.inspection import permutation_importance
@@ -335,8 +335,8 @@ def train_and_evaluate(trades_by_ticker, old_trades=None, user=None, policy_vari
     rep["mode"] = ("candidate model: picks the 4 legs + futures among each week's top PDF-valid structures (current rules)"
                    if POOL_MODE else "variant model")
     rep["trained_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    rep["caveat"] = ("Backtest labels come from model-priced options on real price paths; your PDF trades are real but few and all "
-                     "winners. Validate on real fills (live option data) before trusting.")
+    rep["caveat"] = ("Backtest labels come from model-priced options on real price paths; the PDF trades are real but few and all "
+                     "booked winners. Validate on real fills (live option data) before trusting.")
     w = [m["w"] for m in meta]
     ch = rep["champion"]
     if ch == ENSEMBLE:

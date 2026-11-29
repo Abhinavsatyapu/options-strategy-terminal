@@ -181,6 +181,13 @@ async def _model_backtest_boot():
                 log.info("BTCFG %s old:%s %s", mode, k, json.dumps(o))
         except Exception as e:  # noqa: BLE001
             log.info("BTOLD error %r", e)
+        try:  # the user's PDF setups, replayed on real price paths with the same engine
+            from . import pdf_profile as _pp
+            rp = SB.replay_pdf(_pp.RECS, {k: v[0] for k, v in cache.items()}, {k: v[1] for k, v in cache.items()})
+            SB.LAST["pdf_replay"] = rp
+            log.info("BTPDF %s", json.dumps({k: v for k, v in rp.items() if k != "rows"}, default=str))
+        except Exception as e:  # noqa: BLE001
+            log.info("BTPDF error %r %s", e, traceback.format_exc()[-600:])
         b = service.adopt_from(SB.LAST["summary"]["configs"])
         log.info("BTADOPT %s", json.dumps({k: v for k, v in service.ADOPTED.items()}, default=str))
         r = dict(r, trades=trades_pdf, summary=s)
