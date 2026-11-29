@@ -116,10 +116,45 @@ async def hyperliquid(ticker: str) -> list[dict]:
 async def _bn_info():
     async def fetch():
         r = await client().get(BN + "/fapi/v1/exchangeInfo")
+        if r.status_code in (403, 418, 451):
+            raise ProviderError(f"Binance blocks this server's region (HTTP {r.status_code}); not needed: Hyperliquid and OKX cover the hedge")
         if r.status_code != 200:
-            raise ProviderError(f"Binance HTTP {r.status_code} (Binance blocks some regions, e.g. US)")
+            raise ProviderError(f"Binance HTTP {r.status_code}")
         return r.json()
-    return await CACHE.get(("bn_info",), 3600, fetch)
+    return await CACHE.get(("bn_info",), 6 * 3600, fetch)
+
+
+OKX = "https://www.okx.com"
+
+
+async def _okx_insts():
+    async def fetch():
+        r = await client().get(OKX + "/api/v5/public/instruments", params={"instType": "SWAP"})
+        if r.status_code != 200 or (r.json() or {}).get("code") not in ("0", 0):
+            raise ProviderError(f"OKX HTTP {r.status_code}")
+        return r.json()["data"]
+    return await CACHE.get(("okx_insts",), 6 * 3600, fetch)
+
+
+async def okx(ticker: str) -> list[dict]:
+    """OKX USDT/USDC perpetual swaps (public market data, no key)."""
+    out = []
+    for s in await _okx_insts():
+        if s.get("state") != "live" or s.get("instId") not in (f"{ticker.upper()}-USDT-SWAP", f"{ticker.upper()}-USDC-SWAP"):
+            continue
+        iid = s["instId"]
+        mk = await client().get(OKX + "/api/v5/public/mark-price", params={"instType": "SWAP", "instId": iid})
+        fr = await client().get(OKX + "/api/v5/public/funding-rate", params={"instId": iid})
+        m = ((mk.json() or {}).get("data") or [{}])[0] if mk.status_code == 200 else {}
+        f = ((fr.json() or {}).get("data") or [{}])[0] if fr.status_code == 200 else {}
+        unit = (fnum(s.get("ctVal")) or 1) * (fnum(s.get("ctMult")) or 1)
+        px = fnum(m.get("markPx"))
+        out.append({"venue": "OKX swap", "symbol": iid, "type": "perpetual", "mark": px, "index": None,
+                    "funding_rate": fnum(f.get("fundingRate")), "funding_interval_h": 8, "lot_step": fnum(s.get("lotSz")) or 1,
+                    "unit_shares": unit, "min_qty": fnum(s.get("minSz")), "max_leverage": fnum(s.get("lever")),
+                    "contract_multiplier": unit, "fetched_at": now_iso(), "price": px, "price_source": "OKX mark price",
+                    "error": None if px else f"mark HTTP {mk.status_code}"})
+    return out
 
 
 async def binance(ticker: str) -> list[dict]:
@@ -156,7 +191,7 @@ async def binance(ticker: str) -> list[dict]:
 
 async def discover(ticker: str, spot: float | None) -> dict:
     found, errors = [], {}
-    for name, fn in (("Hyperliquid", hyperliquid), ("Binance", binance)):
+    for name, fn in (("Hyperliquid", hyperliquid), ("OKX", okx), ("Binance", binance)):
         try:
             found += await fn(ticker)
         except Exception as e:  # noqa: BLE001

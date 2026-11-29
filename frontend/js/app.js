@@ -78,7 +78,7 @@ OSIT.selectTicker = async (sym, preferExp) => {
       : (j.default || j.expirations[0]);
     expSel.value = want; S().expiry = want; localStorage.setItem("osit.expiry", want);
     expSel.disabled = false; genBtn.disabled = false;
-    setStatus(j.realtime ? "live" : "delayed", `${esc(j.provider)}: ${j.realtime ? "live" : "delayed " + (j.delay_minutes || "?") + " min"}, ${j.expirations.length} expiries, ${time(j.fetched_at)}`);
+    setStatus(j.realtime ? "live" : "delayed", `${esc(j.provider)}: ${j.realtime ? "live" : j.delay_minutes ? "delayed " + j.delay_minutes + " min" : /end-of-day/.test(j.provider || "") ? "previous close" : "delayed"}, ${j.expirations.length} expiries, ${time(j.fetched_at)}`);
     if (preferExp) location.hash = "#strategy";
   } catch (e) {
     expSel.innerHTML = `<option>No expiries</option>`;
@@ -97,7 +97,7 @@ OSIT.generate = async (quiet) => {
     const r = await api("/api/strategy/generate", { method: "POST", body: { symbol: S().symbol, expiry: S().expiry, ...S().opts } });
     S().report = r;
     const d = r.data;
-    setStatus(d.chain_realtime ? "live" : "delayed", `${esc(r.symbol)} ${esc(d.chain_provider)}: ${d.chain_realtime ? "live" : "delayed " + (d.chain_delay_minutes || "?") + " min"}, updated ${time(d.chain_fetched_at)}${d.stale_quotes ? ", " + d.stale_quotes + " stale quotes" : ""}`);
+    setStatus(d.chain_realtime ? "live" : "delayed", `${esc(r.symbol)} ${esc(d.chain_provider)}: ${d.chain_realtime ? "live" : d.chain_delay_minutes ? "delayed " + d.chain_delay_minutes + " min" : /end-of-day/.test(d.chain_provider || "") ? "previous close" : "delayed"}, updated ${time(d.chain_fetched_at)}${d.stale_quotes ? ", " + d.stale_quotes + " stale quotes" : ""}`);
   } catch (e) {
     S().report = { error: e.message };
     setStatus("err", esc(e.message));

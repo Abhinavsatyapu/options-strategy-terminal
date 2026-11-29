@@ -50,7 +50,8 @@ async def options_all(symbol: str) -> dict:
                 c = await eulerpool.options_all(symbol)
             else:
                 continue
-            _note("options", name, True, None, c.get("realtime"))
+            _note("options", name, True, c.get("provider"), c.get("realtime"))
+            STATUS["options"][name]["delay_minutes"] = c.get("delay_minutes")
             c["fallback_errors"] = errors
             return c
         except NotEntitled as e:

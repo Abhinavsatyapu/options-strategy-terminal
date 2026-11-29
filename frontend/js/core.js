@@ -46,8 +46,10 @@ function tagFor(status) {
   if (status.startsWith("INFERRED")) return `<span class="tag inf" title="Consistent with the PDF but not provable from it">Inferred</span>`;
   return `<span class="tag">${esc(status)}</span>`;
 }
-function feedTag(realtime, delay) {
-  return realtime ? `<span class="tag live">Live</span>` : `<span class="tag delay">Delayed${delay ? " " + delay + " min" : ""}</span>`;
+function feedTag(realtime, delay, provider) {
+  if (realtime) return `<span class="tag live">Live</span>`;
+  if (!delay && /end-of-day|end of day|eulerpool/i.test(provider || "")) return `<span class="tag delay">End of day</span>`;
+  return `<span class="tag delay">Delayed${delay ? " " + delay + " min" : ""}</span>`;
 }
 
 function toast(msg, ms = 4000) {

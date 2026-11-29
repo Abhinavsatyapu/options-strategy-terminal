@@ -23,9 +23,11 @@ OSIT.pages.overview = {
       const rows = Object.entries(st.providers || {}).flatMap(([ds, ps]) => Object.entries(ps).map(([p, x]) => ({ ds, p, ...x })));
       document.getElementById("ovData").innerHTML = `<h3>Data connections</h3>
         <dl class="kv"><dt>Options provider order</dt><dd>${esc(st.configured.options_provider_order.join(" → "))}</dd>
-        <dt>Alpha Vantage key</dt><dd>${st.configured.alphavantage ? "set" : '<span class="neg">not set</span>'}</dd>
-        <dt>Tradier token</dt><dd>${st.configured.tradier ? esc(st.configured.tradier_mode) : "not set"}</dd></dl>
-        ${rows.length ? table([{ h: "Dataset", k: "ds", left: 1 }, { h: "Provider", k: "p", left: 1 }, { h: "State", f: x => x.ok ? `<span class="pos">ok</span>` : `<span class="neg">failed</span>` }, { h: "Feed", f: x => x.realtime == null ? "—" : feedTag(x.realtime) }, { h: "Message", left: 1, f: x => `<span class="mut">${esc((x.message || "").slice(0, 90))}</span>` }], rows)
+        <dt>Alpha Vantage key (free)</dt><dd>${st.configured.alphavantage ? "set" : '<span class="mut">not added</span>'}</dd>
+        <dt>Tradier token (free sandbox)</dt><dd>${st.configured.tradier ? esc(st.configured.tradier_mode) : '<span class="mut">not added</span>'}</dd></dl>
+        ${rows.length ? table([{ h: "Dataset", k: "ds", left: 1 }, { h: "Provider", k: "p", left: 1 }, { h: "State", f: provState },
+          { h: "Feed", f: x => x.realtime == null ? "—" : feedTag(x.realtime, x.delay_minutes, x.message) }, { h: "Message", left: 1, f: x => `<span class="mut">${esc((x.message || "").slice(0, 120))}</span>` }],
+          rows.sort((a, b) => (provRank(a) - provRank(b))))
           : `<p class="mut">No requests yet. Pick a ticker to connect.</p>`}`;
     } catch (e) { document.getElementById("ovData").innerHTML = `<h3>Data connections</h3>${errorBox(e)}`; }
     try {
@@ -230,7 +232,7 @@ function renderReport() {
 function marketBlock(r) {
   const a = r.market; if (!a) return "";
   const em = a.expected_move;
-  return `<section class="panel" style="margin-top:14px"><h3>A. Market view: price, volatility and levels ${feedTag(r.data.chain_realtime, r.data.chain_delay_minutes)}</h3>
+  return `<section class="panel" style="margin-top:14px"><h3>A. Market view: price, volatility and levels ${feedTag(r.data.chain_realtime, r.data.chain_delay_minutes, r.data.chain_provider)}</h3>
   <div class="grid g3"><dl class="kv"><dt>Underlying (chain)</dt><dd>${fmt(r.data.chain_spot)}</dd><dt>Reference price</dt><dd>${fmt(r.data.spot.price, 3)} <span class="mut">${esc(r.data.spot.provider)}</span></dd>
     ${r.data.spot.stock_price ? `<dt>Stock last price</dt><dd>${fmt(r.data.spot.stock_price)} <span class="mut">${esc(r.data.spot.stock_provider || "")}, perp gap ${fmt(r.data.spot.basis_vs_stock)}</span></dd>` : ""}
     <dt>Direction / trend</dt><dd>${esc(a.trend.label)}</dd><dt>5-day return</dt><dd>${pct(a.trend.ret_5d)}</dd><dt>Days to expiry</dt><dd>${fmt(r.dte_days, 1)}</dd></dl>
@@ -276,7 +278,7 @@ OSIT.pages.chain = {
         const atm = ks.reduce((a, b) => Math.abs(b - c.spot) < Math.abs(a - c.spot) ? b : a, ks[0]);
         const cell = (q, k, f) => q ? f(q[k]) : "—";
         const side = (q, cls) => ["oi", "iv", "delta", "bid", "ask"].map(k => `<td class="${cls} ${q && !q.usable ? "bad" : ""}" title="${q && q.issues && q.issues.length ? esc(q.issues.join("; ")) : ""}">${cell(q, k, k === "iv" ? pct : k === "oi" ? x => fmt(x, 0) : k === "delta" ? x => fmt(x, 3) : x => fmt(x))}</td>`);
-        el.innerHTML = `<p>${esc(c.symbol)} ${esc(c.expiry)}, underlying ${fmt(c.spot)} ${feedTag(c.realtime, c.delay_minutes)} <span class="mut">${esc(c.provider)}, fetched ${time(c.fetched_at)}${c.strikes_missing_a_side.length ? ", " + c.strikes_missing_a_side.length + " strikes missing a call or put" : ""}</span></p>
+        el.innerHTML = `<p>${esc(c.symbol)} ${esc(c.expiry)}, underlying ${fmt(c.spot)} ${feedTag(c.realtime, c.delay_minutes, c.provider)} <span class="mut">${esc(c.provider)}, fetched ${time(c.fetched_at)}${c.strikes_missing_a_side.length ? ", " + c.strikes_missing_a_side.length + " strikes missing a call or put" : ""}</span></p>
           <div class="tablewrap"><table class="chain"><thead><tr><th>Call OI</th><th>IV</th><th>Δ</th><th>Bid</th><th>Ask</th><th class="left" style="text-align:center">Strike</th><th>Ask</th><th>Bid</th><th>Δ</th><th>IV</th><th>Put OI</th></tr></thead><tbody>
           ${ks.map(k => { const C = by[k].C, P = by[k].P; const cs = side(C, "c"), ps = side(P, "p"); return `<tr class="${k === atm ? "atm" : ""}">${cs.join("")}<td class="k">${fmt(k)}</td>${[ps[4], ps[3], ps[2], ps[1], ps[0]].join("")}</tr>`; }).join("")}
           </tbody></table></div>`;
@@ -531,3 +533,13 @@ function pdfScanCard(x) {
       { h: "ML p", f: c => c.ml_p != null ? pct(c.ml_p, 0) : "—" }], rows) : ""}
   </section>`;
 }
+
+function provState(x) {
+  if (x.ok) return '<span class="pos">ok</span>';
+  const m = (x.message || "").toLowerCase();
+  if (/no api key|no token|not configured|no key/.test(m)) return '<span class="mut">not set up</span>';
+  if (/not needed/.test(m)) return '<span class="mut">not needed</span>';
+  if (/refus|blocks this server/.test(m)) return '<span class="mut">blocked for cloud servers</span>';
+  return '<span class="neg">failed</span>';
+}
+function provRank(x) { const s = provState(x); return s.includes("ok") ? 0 : s.includes("failed") ? 1 : 2; }
