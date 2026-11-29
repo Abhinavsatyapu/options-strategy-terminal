@@ -72,7 +72,7 @@ async def _distcheck():
                                                        "dn": x["down_net_expiry"], "same": x["same_as_recommended"],
                                                        "dist": [round(x["up_pct"], 4), round(x["down_pct"], 4)]})(r.get("max_two_sided")))
         except Exception as e:  # noqa: BLE001
-            row["exc"] = repr(e)[:160]
+            row["exc"] = repr(e)[-400:]
         log.info("DISTCHECK %s", json.dumps(row, default=str))
 
 
