@@ -258,8 +258,10 @@ def test_adopt_from_picks_best_total_pnl_across_rules():
     try:
         b = service.adopt_from(cfg)
         assert b["key"] == "old:D2" and service.ADOPTED["dist"] == "sigma" and service.ADOPTED["variant"] == "D2"
-        cfg["M"]["overall"]["total"] = 47000; cfg["M"]["overall"]["max_drawdown"] = -15000  # tie on P&L -> smaller drawdown wins
+        cfg["M"]["overall"]["total"] = 44000; cfg["M"]["overall"]["max_drawdown"] = -15000  # within 10% -> smaller drawdown wins
         assert service.adopt_from(cfg)["key"] == "M"
+        cfg["M"]["overall"]["total"] = 30000  # far behind on P&L -> best P&L still wins
+        assert service.adopt_from(cfg)["key"] == "old:D2"
         assert service._variant_of("old:A@0.97") == ("sigma", "A", 0.97)
     finally:
         service.ADOPTED.clear(); service.ADOPTED.update(saved)

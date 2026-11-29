@@ -48,9 +48,14 @@ def adopt_from(configs: dict, min_trades=100):
     if not rows:
         return None
     rows.sort(key=lambda r: (-r["total"], -r["max_drawdown"]))
-    b = rows[0]
+    # near-ties on P&L (within 10% of the best, or $2,500) go to the smallest max drawdown
+    tol = max(2500.0, abs(rows[0]["total"]) * 0.10)
+    near = [r for r in rows if rows[0]["total"] - r["total"] <= tol]
+    b = max(near, key=lambda r: (r["max_drawdown"], r["total"]))
+    rows.remove(b); rows.insert(0, b)
     ADOPTED.update({k: b[k] for k in ("key", "variant", "dist", "hedge_factor", "total", "max_drawdown")})
-    ADOPTED.update(source=f"backtest run {datetime.now(timezone.utc).date().isoformat()}: best total P&L of {len(rows)} variants",
+    ADOPTED.update(source=f"backtest run {datetime.now(timezone.utc).date().isoformat()}: best total P&L of {len(rows)} variants "
+                          "(within 10% of the best P&L, the smaller drawdown wins)",
                    profitable=b["total"] > 0, candidates=rows[:12])
     return b
 
