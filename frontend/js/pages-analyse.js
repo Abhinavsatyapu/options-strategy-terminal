@@ -78,7 +78,7 @@ OSIT.pages.scanner = {
     const list = localStorage.getItem("osit.watch") || DEFAULT_WATCH;
     v.innerHTML = `<h1>Live market scanner</h1><p class="sub">Implied vs historical volatility, expected move, hedge-venue availability and event risk for a watchlist. Uses the nearest expiry at least two days out.</p>
       <div class="row"><input id="wl" style="flex:1;min-width:260px" value="${esc(list)}" aria-label="Watchlist, comma separated">
-      <button class="primary" id="scan">Scan watchlist</button><label class="row mut"><input type="checkbox" id="auto"> refresh every ${S().refreshSec}s</label></div>
+      <button class="primary" id="scan">Scan watchlist</button><button id="scanPdf">★★★ PDF version for every ticker</button><label class="row mut"><input type="checkbox" id="auto"> refresh every ${S().refreshSec}s</label></div>
       <div id="scanOut" style="margin-top:14px"></div>`;
     const run = async () => {
       const syms = document.getElementById("wl").value.split(/[\s,]+/).filter(Boolean);
@@ -103,6 +103,18 @@ OSIT.pages.scanner = {
       } catch (e) { out.innerHTML = errorBox(e); }
     };
     document.getElementById("scan").onclick = run;
+    document.getElementById("scanPdf").onclick = async () => {
+      const syms = document.getElementById("wl").value.split(/[\s,]+/).filter(Boolean);
+      localStorage.setItem("osit.watch", syms.join(","));
+      const out = document.getElementById("scanOut");
+      out.dataset.loaded = "";
+      out.innerHTML = `<span class="spin"></span> Building the PDF version for ${syms.length} tickers (about 10–20 s each)…`;
+      try {
+        const j = await api("/api/scanner/strategies", { method: "POST", body: { symbols: syms } });
+        out.innerHTML = `<p class="mut">Updated ${time(j.at)}. The ★★★ PDF version uses only the PDF's rules: strike distances by days to expiry, PDF ranking, PDF futures hedge. Tickers in the PDF use their own distance factor; every other US ticker uses the fit from all 79 PDF trades.</p>` + j.rows.map(pdfScanCard).join("");
+        out.querySelectorAll("a[data-sym]").forEach(a => a.onclick = () => OSIT.selectTicker(a.dataset.sym, a.dataset.exp));
+      } catch (e) { out.innerHTML = errorBox(e); }
+    };
     document.getElementById("auto").onchange = e => { clearTimers(); if (e.target.checked) every(run, S().refreshSec); };
   },
 };
@@ -461,7 +473,9 @@ function picksBlock(r) {
   const mlWhy = mlc ? `The candidate model (${esc(ms.champion || "")}) scored the top ${12} PDF-valid structures on today's market and picked the one most likely to profit: ${pct(mlc.ml_p, 0)}. ` +
     (ms.enabled ? "It passed its out-of-sample gate, so this is the adopted recommendation." : `It has <strong>not</strong> passed its out-of-sample gate yet (AUC ${fmt((ms.gate || {}).auc, 2)}), so it is shown for reference only.`) : "";
   const pdfc = c.find(x => x.id === "A");
-  const pdfWhy = "Built strictly from your PDF's rules: strike distances by days to expiry, the PDF ranking, and the PDF futures hedge.";
+  const pr = r.pdf_record || {}, inPdf = (pr.tickers || []).includes(r.symbol);
+  const pdfWhy = "Built strictly from your PDF's rules: strike distances by days to expiry, the PDF ranking, and the PDF futures hedge. " +
+    (inPdf ? `${esc(r.symbol)} is in your PDF, so its own distance factor is used.` : `${esc(r.symbol || "This ticker")} is not in your PDF, so the distance fit from all 79 PDF trades is used.`);
   const gold = '<span class="gold-stars" aria-label="three stars">★★★</span>';
   const also = [a, b].filter((x, i, arr) => x && (!z || x.id !== z.id) && (!pdfc || x.id !== pdfc.id) && arr.findIndex(y => y && y.id === x.id) === i);
   return `<div class="picks">
@@ -494,5 +508,26 @@ function pdfStrategyPanel(r) {
       [{ n: "All setups, replayed", s: all }, op && { n: "Open in PDF, replayed", s: op }, cr && { n: "Closed, replayed", s: cr },
        rp.closed_pdf_recorded && { n: "Closed, booked in PDF (real)", s: rp.closed_pdf_recorded }].filter(Boolean))}
     <p class="mut">The replay uses the PDF's own legs, entry prices and futures, but models the exit at a short-strike touch or expiry. Booked trades were closed earlier at real prices, so the gap between the last two rows shows what real execution added.</p>` : ""}
+  </section>`;
+}
+
+function pdfScanCard(x) {
+  const head = `<a href="#strategy" data-sym="${esc(x.symbol)}" data-exp="${esc(x.expiry || "")}">${esc(x.symbol)}</a> · ${esc(x.expiry || "")}` +
+    ` <span class="tag">${x.in_pdf ? "in your PDF" : "not in PDF — PDF rules applied"}</span>` +
+    (x.decision ? ` <span class="tag ${x.decision === "TAKE TRADE" ? "conf" : "bad"}">${esc(x.decision)}</span>` : "") + (x.realtime === false ? ' <span class="tag">prices not live</span>' : "");
+  if (!x.cards || !x.cards.length) return `<section class="panel" style="margin-bottom:10px"><h3>${head}</h3><p class="neg">${esc(x.error || "No candidate met the PDF rules with usable quotes.")}</p></section>`;
+  const pdf = x.cards.find(c => c.role === "pdf"), others = x.cards.filter(c => c.role !== "pdf");
+  const role = { adopted: "★ Adopted (best backtest P&amp;L)", best_score: "Best score", max_both: "Max profit both ways", ml: "ML pick (reference)" };
+  const legs = c => (c.legs || []).map(l => esc(l.replace("+", "BUY ").replace("−", "SELL "))).join(" · ");
+  const seen = new Set(pdf ? [pdf.id] : []);
+  const rows = others.filter(c => !seen.has(c.id + c.role) && (seen.add(c.id + c.role), true)).map(c => ({ ...c, same: pdf && c.id === pdf.id }));
+  return `<section class="panel pdf-gold" style="margin-bottom:10px">
+    <h3>${head}</h3>
+    ${pdf ? `<p><span class="gold-stars" aria-label="three stars">★★★</span> <strong>PDF version</strong>: ${legs(pdf)} · futures <strong>${fmt(pdf.futures_qty, 0)}</strong>
+      · up ${signed(pdf.up)} / down ${signed(pdf.dn)} at expiry · capital ${signed(pdf.capital)}
+      <span class="mut">(short call +${pct(pdf.short_call_pct, 1)}, short put −${pct(pdf.short_put_pct, 1)} from spot)</span></p>` : ""}
+    ${rows.length ? table([{ h: "Card", left: 1, f: c => role[c.role] || c.role }, { h: "Four legs", left: 1, f: c => c.same ? '<span class="mut">same as PDF version</span>' : legs(c) },
+      { h: "Futures", f: c => fmt(c.futures_qty, 0) }, { h: "Up at expiry", f: c => signed(c.up) }, { h: "Down at expiry", f: c => signed(c.dn) },
+      { h: "ML p", f: c => c.ml_p != null ? pct(c.ml_p, 0) : "—" }], rows) : ""}
   </section>`;
 }

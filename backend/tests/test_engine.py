@@ -315,3 +315,21 @@ def test_replay_pdf_setups_on_price_path():
     assert rp["all"]["trades"] + len(rp["skipped"]) == len(pdf_profile.RECS)
     assert rp["closed_replayed"]["trades"] == rp["closed_pdf_recorded"]["trades"] > 30
     assert all(x["exit"] for x in rp["rows"])
+
+
+def test_scanner_strategies_returns_pdf_card_for_any_ticker(monkeypatch):
+    import asyncio
+    from app import main, market, service
+    async def fake_exp(sym):
+        return {"default": "2026-12-04", "provider": "x", "realtime": False}
+    async def fake_gen(sym, exp, opts):
+        c = lambda i: {"id": i, "label": i, "legs": ["+3 100C", "−3 110C", "+6 85P", "−6 90P"], "futures_qty": -50,
+                       "up_expiry_net": 500, "down_expiry_net": 400, "capital_required": 9000, "short_call_pct": 0.1, "short_put_pct": 0.1}
+        return {"comparison": [c("A"), c("M")], "recommended": "M", "picks": {"best_score": "A", "max_both_directions": "M", "ml": None},
+                "decision": {"decision": "NO TRADE"}, "data": {"spot": {"price": 100}, "chain_realtime": False}, "distance_bands": {"source": "fit"}}
+    monkeypatch.setattr(market, "expirations", fake_exp)
+    monkeypatch.setattr(service, "generate", fake_gen)
+    out = asyncio.run(main.scanner_strategies({"symbols": ["ZZZZ", "HOOD"]}))
+    a, h = out["rows"]
+    assert not a["in_pdf"] and h["in_pdf"] and a["cards"][0]["role"] == "pdf" and a["cards"][0]["futures_qty"] == -50
+    assert {c["role"] for c in a["cards"]} == {"pdf", "adopted", "best_score", "max_both"}

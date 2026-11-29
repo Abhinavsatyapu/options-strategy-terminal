@@ -413,6 +413,43 @@ async def evaluate_custom(body: dict = Body(...)):
     return await service.evaluate_custom(body["symbol"], body["expiry"], body)
 
 
+@app.post("/api/scanner/strategies", dependencies=[Depends(auth)])
+async def scanner_strategies(body: dict = Body(...)):
+    """The PDF version (four legs + futures) and the other pick cards for every ticker in the list."""
+    from . import pdf_profile
+    syms = [s.upper().strip() for s in body.get("symbols", []) if s.strip()][:25]
+    in_pdf = {r["tkr"] for r in pdf_profile.RECS}
+    sem = asyncio.Semaphore(3)
+
+    def card(c, role):
+        return None if not c else {"role": role, "id": c["id"], "label": c.get("label"), "legs": c.get("legs"),
+                                    "futures_qty": c.get("futures_qty"), "up": c.get("up_expiry_net"), "dn": c.get("down_expiry_net"),
+                                    "capital": c.get("capital_required"), "short_call_pct": c.get("short_call_pct"),
+                                    "short_put_pct": c.get("short_put_pct"), "ml_p": c.get("ml_p")}
+
+    async def one(sym):
+        async with sem:
+            row = {"symbol": sym, "in_pdf": sym in in_pdf}
+            try:
+                ex = await market.expirations(sym)
+                exp = ex["default"]
+                r = await asyncio.wait_for(service.generate(sym, exp, {}), 90)
+                comps = {c["id"]: c for c in r.get("comparison") or []}
+                pk = r.get("picks") or {}
+                row.update(expiry=exp, spot=(r.get("data") or {}).get("spot", {}).get("price") if isinstance((r.get("data") or {}).get("spot"), dict) else None,
+                           realtime=(r.get("data") or {}).get("chain_realtime"), decision=(r.get("decision") or {}).get("decision"),
+                           error=r.get("error"), rule_source=(r.get("distance_bands") or {}).get("source"),
+                           cards=[x for x in (card(comps.get("A"), "pdf"), card(comps.get(r.get("recommended")), "adopted"),
+                                              card(comps.get(pk.get("best_score")), "best_score"),
+                                              card(comps.get(pk.get("max_both_directions")), "max_both"),
+                                              card(comps.get(pk.get("ml")), "ml")) if x])
+            except Exception as e:  # noqa: BLE001
+                row["error"] = str(e)[:300]
+            return row
+    rows = await asyncio.gather(*[one(s) for s in syms])
+    return service._clean({"rows": rows, "at": now_iso()})
+
+
 @app.post("/api/scanner", dependencies=[Depends(auth)])
 async def scanner(body: dict = Body(...)):
     syms = [s.upper().strip() for s in body.get("symbols", []) if s.strip()][:25]
