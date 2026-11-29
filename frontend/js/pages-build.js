@@ -166,7 +166,7 @@ OSIT.pages.compare = {
     ${adoptionPanel(r)}
     ${mlReport(r)}
     <section class="panel" style="margin-top:14px">${table([
-      { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === r.recommended ? ' <span class="tag conf">★ Adopted (best backtest P&amp;L)</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
+      { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === "A" ? ' <span class="gold-stars" title="PDF version">★★★</span> <span class="tag">PDF version</span>' : ""}${x.id === r.recommended ? ' <span class="tag conf">★ Adopted (best backtest P&amp;L)</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
       { h: "Configuration", left: 1, k: "label" }, { h: "Legs", left: 1, f: x => `<span class="mut">${esc(x.legs.join("  "))}</span>` },
       { h: "Futures", f: x => qtyS(x.futures_qty) }, { h: "Net premium", f: x => signed(x.net_premium) }, { h: "Capital", f: x => money(x.capital_required) },
       { h: "Net Δ", f: x => fmt(x.greeks.delta, 1) }, { h: "Θ/day", f: x => signed(x.greeks.theta, 2) }, { h: "Vega", f: x => signed(x.greeks.vega, 2) },

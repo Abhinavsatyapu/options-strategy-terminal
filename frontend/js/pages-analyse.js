@@ -460,9 +460,14 @@ function picksBlock(r) {
   const mlc = c.find(x => x.id === pk.ml), ms = ((r.ml || {}).summary) || {};
   const mlWhy = mlc ? `The candidate model (${esc(ms.champion || "")}) scored the top ${12} PDF-valid structures on today's market and picked the one most likely to profit: ${pct(mlc.ml_p, 0)}. ` +
     (ms.enabled ? "It passed its out-of-sample gate, so this is the adopted recommendation." : `It has <strong>not</strong> passed its out-of-sample gate yet (AUC ${fmt((ms.gate || {}).auc, 2)}), so it is shown for reference only.`) : "";
-  const also = [a, b].filter((x, i, arr) => x && (!z || x.id !== z.id) && arr.findIndex(y => y && y.id === x.id) === i);
+  const pdfc = c.find(x => x.id === "A");
+  const pdfWhy = "Built strictly from your PDF's rules: strike distances by days to expiry, the PDF ranking, and the PDF futures hedge.";
+  const gold = '<span class="gold-stars" aria-label="three stars">★★★</span>';
+  const also = [a, b].filter((x, i, arr) => x && (!z || x.id !== z.id) && (!pdfc || x.id !== pdfc.id) && arr.findIndex(y => y && y.id === x.id) === i);
   return `<div class="picks">
-    ${warn(z)}${pickCard(z, "★ Adopted — best backtest P&L", zWhy, "pick-a", r.hedge_instrument, r)}
+    ${pdfc && z && pdfc.id === z.id
+      ? warn(z) + pickCard(z, `${gold} PDF version · ★ Adopted — best backtest P&amp;L`, pdfWhy + " It is also the adopted pick: " + zWhy, "pick-a pdf-gold", r.hedge_instrument, r)
+      : warn(pdfc) + pickCard(pdfc, `${gold} PDF version`, pdfWhy, "pdf-gold", r.hedge_instrument, r) + warn(z) + pickCard(z, "★ Adopted — best backtest P&amp;L", zWhy, "pick-a", r.hedge_instrument, r)}
     ${also.map(x => pickCard(x, x === a ? "Also shown — Best score today" : "Also shown — Max profit in both directions today",
       x === a ? "Highest score in today's comparison (weaker-target profit plus half the worst loss within ±2σ, per dollar of capital)." :
       "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)).join("")}
