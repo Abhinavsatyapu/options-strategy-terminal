@@ -27,7 +27,7 @@ async def _startup():
     asyncio.create_task(_model_backtest_boot())
 
 
-DIST_TICKERS = ("CRCL", "HOOD", "NBIS", "PLTR", "BE", "CRWV", "MSTR", "AMD", "INTC", "AAPL", "NVDA", "TSLA", "META", "COIN")
+DIST_TICKERS = ("SNDK", "CRCL", "HOOD", "NBIS", "PLTR", "BE", "CRWV", "MSTR", "AMD", "INTC", "AAPL", "NVDA", "TSLA", "META", "COIN")
 
 
 async def _distcheck():
@@ -68,6 +68,11 @@ async def _distcheck():
                            tgt=[round(db.get("up_target_pct") or 0, 4), round(db.get("down_target_pct") or 0, 4)],
                            band=[db.get("up_band_pct"), db.get("down_band_pct")], src=(db.get("source") or "")[:40],
                            decision=(r.get("decision") or {}).get("decision"),
+                           greeks={c["id"]: {"legs": c.get("legs"), "fut": c.get("futures_qty"), "up": round(c.get("up_expiry_net") or 0),
+                                             "dn": round(c.get("down_expiry_net") or 0), "worst2s": c.get("loss_within_2sigma"),
+                                             "cap": round(c.get("capital_required") or 0), "prem": round(c.get("net_premium") or 0),
+                                             **{k: round(v, 3) for k, v in (c.get("greeks") or {}).items()}}
+                                   for c in r.get("comparison") or [] if c["id"] in ("A", r.get("recommended"), "M")},
                            two_sided=(lambda x: x and {"legs": x["legs_text"], "fut": x["futures_qty"], "up": x["up_net_expiry"],
                                                        "dn": x["down_net_expiry"], "same": x["same_as_recommended"],
                                                        "dist": [round(x["up_pct"], 4), round(x["down_pct"], 4)]})(r.get("max_two_sided")))
