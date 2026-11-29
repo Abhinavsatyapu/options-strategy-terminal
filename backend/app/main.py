@@ -253,7 +253,10 @@ async def _selftest(symbols=("HOOD", "AAPL")):
             r = await service.generate(sym, exp, {})
             row.update(generate_error=r.get("error"), decision=(r.get("decision") or {}).get("decision"),
                        direction=r.get("direction"), legs=[f"{l['qty']:+.0f} {l['strike']:g}{l['kind']}" for l in r.get("legs", [])],
-                       hedge=(r.get("hedge") or {}).get("qty"))
+                       hedge=(r.get("hedge") or {}).get("qty"),
+                       recommended=r.get("recommended"), picks=r.get("picks"),
+                       cards={c["id"]: {"legs": c.get("legs"), "fut": c.get("futures_qty"), "up": c.get("up_expiry_net"), "dn": c.get("down_expiry_net")}
+                              for c in r.get("comparison") or [] if c["id"] in {r.get("recommended"), *((r.get("picks") or {}).values())}})
             ev = r.get("evaluation") or {}
             if ev:
                 t = ev["targets"]
