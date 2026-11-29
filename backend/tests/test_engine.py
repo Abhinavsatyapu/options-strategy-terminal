@@ -335,3 +335,20 @@ def test_scanner_strategies_returns_pdf_card_for_any_ticker(monkeypatch):
     a, h = out["rows"]
     assert not a["in_pdf"] and h["in_pdf"] and a["cards"][0]["role"] == "pdf" and a["cards"][0]["futures_qty"] == -50
     assert {c["role"] for c in a["cards"]} == {"pdf", "adopted", "best_score", "max_both"}
+
+
+def test_finnhub_chain_parser(monkeypatch):
+    import asyncio
+    from app.providers import finnhub
+    from app.config import settings
+    monkeypatch.setattr(settings, "finnhub_key", "x")
+    async def fake_get(path, params):
+        return {"lastTradePrice": 100, "data": [{"expirationDate": "2026-12-04", "options": {
+            "CALL": [{"contractName": "ZZ261204C00100000", "strike": 100, "bid": 2.0, "ask": 2.2, "impliedVolatility": 35.0,
+                      "delta": 0.5, "openInterest": 10, "contractSize": "REGULAR", "updatedAt": "2026-11-27 16:00:00"}],
+            "PUT": [{"contractName": "ZZ261204P00095000", "strike": 95, "bid": 1.0, "ask": 1.1, "impliedVolatility": 0.4}]}}]}
+    monkeypatch.setattr(finnhub, "_get", fake_get)
+    c = asyncio.run(finnhub.options_all("ZZ"))
+    assert len(c["quotes"]) == 2 and not c["realtime"] and c["delay_minutes"] > 60
+    call = next(q for q in c["quotes"] if q["kind"] == "C")
+    assert abs(call["iv"] - 0.35) < 1e-9 and call["mid"] == 2.1 and call["multiplier"] == 100

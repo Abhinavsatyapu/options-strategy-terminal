@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, timezone, timedelta
 from .config import settings
-from .providers import alphavantage as av, alpaca, marketdata, cboe, tradier, yahoo, perps, eulerpool
+from .providers import alphavantage as av, finnhub, alpaca, marketdata, cboe, tradier, yahoo, perps, eulerpool
 from .providers.base import ProviderError, NotEntitled, now_iso
 from .engine.risk import quote_issues
 from .engine import bs
@@ -40,6 +40,10 @@ async def options_all(symbol: str) -> dict:
                      "delay_minutes": 0, "fetched_at": now_iso(), "quotes": []}
             elif name == "cboe":
                 c = await cboe.options_all(symbol)
+            elif name == "finnhub":
+                if not finnhub.enabled():
+                    raise ProviderError("no API key")
+                c = await finnhub.options_all(symbol)
             elif name == "tradier":
                 if not tradier.enabled():
                     raise ProviderError("no token")
@@ -214,6 +218,8 @@ async def stock_quote(symbol: str) -> dict:
     order = []
     if tradier.enabled():
         order.append(("tradier", tradier.quote))
+    if finnhub.enabled():
+        order.append(("finnhub", finnhub.quote))
     if av.enabled() and settings.alphavantage_premium:  # free keys are kept for the earnings calendar
         order.append(("alphavantage", av.quote))
     order += [("cboe", cboe.quote), ("yahoo", yahoo.quote)]
@@ -255,6 +261,13 @@ async def daily(symbol: str) -> dict:
 
 
 async def events(symbol: str, expiry: str) -> dict:
+    if finnhub.enabled() and not av.enabled():
+        try:
+            today = date.today().isoformat()
+            ev = await finnhub.earnings(symbol, today, (date.today() + timedelta(days=90)).isoformat())
+            return {"available": True, "events": [e for e in ev if today <= e["date"] <= expiry], "next": ev[0] if ev else None}
+        except Exception:  # noqa: BLE001
+            pass
     if not av.enabled():
         return {"available": False, "events": [], "message": "Earnings calendar needs ALPHAVANTAGE_API_KEY — event risk UNKNOWN"}
     try:

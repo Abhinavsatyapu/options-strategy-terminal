@@ -291,6 +291,8 @@ async def _selftest(symbols=("HOOD", "AAPL")):
                 row["capital"] = r["params"]["capital"]
         except Exception as e:  # noqa: BLE001
             row["error"] = str(e)[:400]
+        from .providers import finnhub as _fh
+        row["finnhub_probe"] = dict(_fh.PROBE)
         log.info("SELFTEST " + json.dumps(row, default=str))
 
 
