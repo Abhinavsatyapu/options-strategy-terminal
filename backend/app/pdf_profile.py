@@ -89,3 +89,21 @@ def distance(m: dict, ref: dict, keys=METRICS) -> tuple[float, dict]:
         per[k] = {"value": m[k], "z": z, "in_iqr": rr["p25"] <= m[k] <= rr["p75"]}
         d += min(abs(z), 4)
     return d / len(keys), per
+
+
+def record_summary(symbol=None):
+    """The user's real trades from the PDF: closed trades with booked P&L, plus the count still open."""
+    closed = [r for r in RECS if r.get("status") == "CLOSED" and r.get("booked") is not None]
+    open_ = [r for r in RECS if r.get("status") != "CLOSED"]
+    inv = sum(r.get("inv") or 0 for r in closed)
+    b = [r["booked"] for r in closed]
+    out = {"trades": len(RECS), "closed": len(closed), "open": len(open_), "booked_total": round(sum(b), 2),
+           "avg_booked": round(sum(b) / len(b), 2) if b else None, "min_booked": min(b, default=None), "max_booked": max(b, default=None),
+           "winners": sum(1 for x in b if x > 0), "return_per_trade": round(sum(b) / inv, 4) if inv else None,
+           "first": min((r["date"] for r in RECS), default=None), "last": max((r["date"] for r in RECS), default=None),
+           "tickers": sorted({r["tkr"] for r in RECS})}
+    if symbol:
+        mine = [r for r in closed if r["tkr"] == symbol.upper()]
+        out["this_ticker"] = {"closed": len(mine), "booked_total": round(sum(r["booked"] for r in mine), 2),
+                              "open": sum(1 for r in open_ if r["tkr"] == symbol.upper())}
+    return out

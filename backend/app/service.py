@@ -481,6 +481,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "comparison": comps, "recommended": rec["id"],
         "adopted": dict(ADOPTED) | {"distance_rule": dist_rule, "label": DIST_LABEL[dist_rule]},
         "picks": {"best_score": best_score["id"], "max_both_directions": two_id, "ml": "ML" if ml_pick else None},
+        "pdf_record": pdf_profile.record_summary(m["symbol"]),
         "recommendation": {
             "suggested": rec["label"], "id": rec["id"],
             "why_strategy": (f"{best['direction'].title()} form chosen: it scored highest among {len(cands)} PDF-valid candidates "

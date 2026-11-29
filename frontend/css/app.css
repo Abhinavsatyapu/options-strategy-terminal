@@ -141,3 +141,7 @@ details summary{cursor:pointer;color:var(--muted)}
 .pick h3{margin-top:0}
 .compare-table tr.two-row td{background:color-mix(in srgb, var(--up) 14%, var(--panel))}
 .compare-table tr.two-row td:first-child{box-shadow:inset 4px 0 0 var(--up);background:color-mix(in srgb, var(--up) 20%, var(--panel))}
+
+.pdf-gold{border:2px solid #c9a227;background:color-mix(in srgb, #c9a227 9%, var(--panel))}
+.pdf-gold h3{margin-top:0}
+.gold-stars{color:#c9a227;letter-spacing:2px;font-size:1.15em}

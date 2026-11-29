@@ -162,6 +162,7 @@ OSIT.pages.compare = {
       </div>
       <p class="mut">Best = highest score: the smaller of the two target profits plus half the worst loss within ±2σ, per dollar of capital — profit in both directions, penalised for downside.</p>
     </section>
+    ${pdfStrategyPanel(r)}
     ${adoptionPanel(r)}
     ${mlReport(r)}
     <section class="panel" style="margin-top:14px">${table([

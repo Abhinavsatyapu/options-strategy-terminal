@@ -152,7 +152,7 @@ function renderReport() {
   }
   const ev = r.evaluation, t = ev.targets, h = r.hedge, m = ev.max;
   const hi = r.hedge_instrument;
-  el.innerHTML = picksBlock(r) + decisionBlock(r) + `
+  el.innerHTML = pdfStrategyPanel(r) + picksBlock(r) + decisionBlock(r) + `
   <section class="panel fut-headline" style="margin-top:14px">
     <div><span class="k">Futures hedge quantity</span>
       <span class="v ${h.qty < 0 ? "neg" : "pos"}">${h.direction} ${fmt(Math.abs(h.qty), Math.abs(h.qty) % 1 ? 3 : 0)}</span>
@@ -469,4 +469,19 @@ function picksBlock(r) {
     ${mlc && (!z || mlc.id !== z.id) ? pickCard(mlc, "ML pick — 4 legs + futures", mlWhy, "pick-b", r.hedge_instrument, r) : ""}
     <p class="mut">Sections A–H below analyse variant A (the PDF-ranked legs); every variant is on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
+}
+
+function pdfStrategyPanel(r) {
+  const p = r.pdf_record; if (!p) return "";
+  const t = p.this_ticker;
+  return `<section class="panel pdf-gold" style="margin-bottom:14px">
+    <h3><span class="gold-stars" aria-label="three stars">★★★</span> Your PDF strategy — real trades</h3>
+    <div class="grid g4">
+      <div class="metric panel"><span class="v pos">${signed(p.booked_total)}</span><span class="k">Booked on ${p.closed} closed trades (${p.first} to ${p.last})</span></div>
+      <div class="metric panel"><span class="v">${p.winners}/${p.closed}</span><span class="k">Closed trades in profit</span></div>
+      <div class="metric panel"><span class="v">${signed(p.avg_booked)}</span><span class="k">Average per closed trade (${pct(p.return_per_trade, 1)} of investment)</span></div>
+      <div class="metric panel"><span class="v">${t ? signed(t.booked_total) : "—"}</span><span class="k">${t ? `${esc(r.symbol || "")}: ${t.closed} closed, ${t.open} open` : "This ticker"}</span></div>
+    </div>
+    <p class="mut">Best recorded results of any approach in the terminal, with active management. ${p.open} of ${p.trades} trades are still open in the PDF with no result, so the win rate and drawdown aren't known yet; add those outcomes to measure them and to train the ML on losses as well as wins.</p>
+  </section>`;
 }
