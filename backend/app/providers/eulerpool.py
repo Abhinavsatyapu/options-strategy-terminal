@@ -27,9 +27,44 @@ async def _get(path, params=None):
         raise ProviderError(f"Eulerpool rejected the key (HTTP {r.status_code})")
     if r.status_code == 429:
         raise ProviderError("Eulerpool rate limit reached (HTTP 429)")
+    if r.status_code >= 500:  # Cloudflare 52x = Eulerpool's servers unreachable: two short retries
+        import asyncio
+        for wait in (1.5, 4.0):
+            await asyncio.sleep(wait)
+            r = await client().get(BASE + path, params=params, headers={"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"})
+            if r.status_code < 500:
+                break
+    if r.status_code >= 520:
+        raise ProviderError(f"Eulerpool's servers are down (Cloudflare HTTP {r.status_code}) — their outage, not ours")
     if r.status_code != 200:
         raise ProviderError(f"Eulerpool HTTP {r.status_code}: {r.text[:160]}")
     return r.json()
+
+
+# Last good chain per symbol: memory + disk (survives until the server instance is replaced)
+import gzip, json as _json, os as _os
+LAST_GOOD: dict = {}
+_DIR = "/tmp/osit_eulerpool"
+
+
+def _save(symbol, c):
+    LAST_GOOD[symbol] = c
+    try:
+        _os.makedirs(_DIR, exist_ok=True)
+        with gzip.open(f"{_DIR}/{symbol}.json.gz", "wt") as f:
+            _json.dump(c, f)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _load(symbol):
+    if symbol in LAST_GOOD:
+        return LAST_GOOD[symbol]
+    try:
+        with gzip.open(f"{_DIR}/{symbol}.json.gz", "rt") as f:
+            return _json.load(f)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 from zoneinfo import ZoneInfo
@@ -122,7 +157,18 @@ async def options_all(symbol: str) -> dict:
         return {"provider": NAME + (" — end-of-day snapshot" if len(str(j.get("asOf") or "")) == 10 else ""), "realtime": False, "delay_minutes": None, "fetched_at": now_iso(), "as_of": _snapshot_time(j.get("asOf")), "snapshot": "end-of-day" if len(str(j.get("asOf") or "")) == 10 else "intraday",
                 "quotes": quotes, "spot": fnum(j.get("underlyingPrice") or j.get("underlying_price") or j.get("price")),
                 "sample_keys": dict(SAMPLE_KEYS)}
-    return await CACHE.get(("ep_all", symbol), max(settings.delayed_ttl, 60), fetch)
+    async def fetch_or_saved():
+        try:
+            c = await fetch()
+            _save(symbol.upper(), c)
+            return c
+        except ProviderError as e:
+            old = _load(symbol.upper())
+            if not old:
+                raise
+            return dict(old, provider=f"{NAME} — saved snapshot from {str(old.get('as_of') or '')[:10]} (Eulerpool down)",
+                        outage=str(e), fetched_at=now_iso())
+    return await CACHE.get(("ep_all", symbol), max(settings.delayed_ttl, 60), fetch_or_saved)
 
 
 async def probe_v1(symbol: str, expiry: str) -> list[dict]:
