@@ -161,6 +161,8 @@ function renderReport() {
     if (noChain && r.symbol) pdfFutHistory(r.symbol);
     el.innerHTML = errorBox(r.error, noChain
       ? "None of the connected free sources lists options for this ticker. Check the symbol, or add a Tradier token (Settings & data connections) for wider coverage."
+      : /on-demand job|compute job|GH_DISPATCH_TOKEN|not in the latest snapshot/i.test(r.error)
+      ? "This ticker isn't in the hourly snapshot, so its data is computed on demand by GitHub Actions — and that job could not be started. Watchlist tickers (e.g. HOOD, AAPL) still work."
       : "Try another expiry, change capital, or check the Options chain page for missing quotes.") + (r.market ? marketBlock(r) : "") + `<div id="futHist"></div>`;
     return;
   }

@@ -46,3 +46,10 @@ The API stays closed (HTTP 503) until `APP_PASSWORD` is set — it is never left
     cd backend && OSIT_WATCHLIST=HOOD python -m app.cfjob snapshot --state ../state --out ../dist
     cp -r ../frontend/. ../dist/ && cd ../cloudflare && npx wrangler@4 d1 execute osit-terminal --local --file schema.sql
     printf 'APP_PASSWORD=test\nSESSION_SECRET=x\n' > .dev.vars && npx wrangler@4 dev
+
+## Troubleshooting
+
+* **"GitHub refused to start the on-demand job (HTTP 403)"** for a ticker outside the watchlist (e.g. MU): the
+  `GH_DISPATCH_TOKEN` secret is set but lacks permission. Make a new fine-grained token (only this repository,
+  *Actions: Read and write*), replace the repository secret, then run the *cloudflare* workflow once (mode `snapshot`)
+  so the new token reaches the Worker. HTTP 401 = the token expired. Watchlist tickers keep working meanwhile.

@@ -83,7 +83,8 @@ OSIT.selectTicker = async (sym, preferExp) => {
   } catch (e) {
     expSel.innerHTML = `<option>No expiries</option>`;
     S().report = { error: e.message, symbol: sym };
-    setStatus("err", `${esc(sym)}: no options chain available`);
+    const jobErr = /on-demand job|compute job|GH_DISPATCH_TOKEN|not in the latest snapshot/i.test(e.message);
+    setStatus("err", jobErr ? `${esc(sym)}: couldn't load — on-demand data job not started (see below)` : `${esc(sym)}: no options chain available`);
     if (location.hash === "#strategy") route();
   }
 };

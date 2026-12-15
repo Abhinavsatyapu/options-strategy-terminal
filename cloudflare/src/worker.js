@@ -53,7 +53,17 @@ async function queue(env, key, job, what) {
                "x-github-api-version": "2022-11-28" },
     body: JSON.stringify({ ref: env.GITHUB_REF || "main", inputs: { mode: "ondemand", job: JSON.stringify({ ...job, job_key: key }) } }),
   });
-  if (!r.ok) return json({ error: `Could not start the compute job (GitHub ${r.status}).` }, 502);
+  if (!r.ok) {
+    let msg = ""; try { msg = String((await r.json()).message || "").slice(0, 200); } catch (_) {}
+    console.log(`DISPATCH_FAILED ${r.status} ${msg}`);
+    const tokenProblem = r.status === 401 || r.status === 403 || r.status === 404;
+    return json({ error: tokenProblem
+      ? `${what} is not in the latest snapshot, and GitHub refused to start the on-demand job (HTTP ${r.status}${msg ? ": " + msg : ""}). ` +
+        `The GH_DISPATCH_TOKEN secret needs "Actions: Read and write" on ${env.GITHUB_REPO}${r.status === 401 ? " and may have expired" : ""} — ` +
+        `create a new token, update the repository secret, then run the cloudflare workflow once to push it to the site.`
+      : `Could not start the compute job (GitHub ${r.status}${msg ? ": " + msg : ""}). Try again in a minute.`,
+      kind: tokenProblem ? "dispatch_token" : "dispatch" }, 502);
+  }
   await env.DB.prepare("INSERT OR REPLACE INTO jobs (key, kind, body, status, created_at) VALUES (?, ?, ?, 'pending', ?)")
     .bind(key, job.kind, JSON.stringify(job).slice(0, 4000), now).run();
   return json({ pending: true, retry_after: 25, message: `Computing ${what} — usually 1–2 minutes.` }, 202);
