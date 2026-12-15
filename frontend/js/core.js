@@ -18,13 +18,22 @@ async function api(path, opts = {}) {
   if (tok) headers["x-app-token"] = tok;
   let r;
   try {
-    r = await fetch(apiBase() + path, { ...opts, headers: { ...headers, ...(opts.headers || {}) },
+    const { _tries, ...fo } = opts;
+    r = await fetch(apiBase() + path, { ...fo, headers: { ...headers, ...(opts.headers || {}) },
       body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body });
   } catch (e) {
     throw new Error("Cannot reach the backend at " + (apiBase() || location.origin) + ". Check Settings → API address.");
   }
   let j = null;
   try { j = await r.json(); } catch { /* non-json */ }
+  if (r.status === 202 && j && j.pending) {  // Cloudflare: result is being computed by the background job
+    const n = (opts._tries || 0) + 1;
+    if (n > 16) throw new Error("Still computing after ~6 minutes. Try again shortly.");
+    if (typeof toast === "function") toast(j.message || "Computing…", (j.retry_after || 20) * 1000);
+    if (typeof setStatus === "function") setStatus("delayed", esc(j.message || "Computing…"));
+    await new Promise(res => setTimeout(res, (j.retry_after || 20) * 1000));
+    return api(path, { ...opts, _tries: n });
+  }
   if (r.status === 401) { OSIT.needLogin = true; throw new Error("Log in on the Settings page to use the terminal."); }
   if (!r.ok) throw new Error((j && (j.error || j.detail)) || `Request failed (${r.status})`);
   return j;

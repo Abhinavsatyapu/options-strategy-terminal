@@ -237,30 +237,50 @@ def bt_per_ticker():
 
 
 def ml_candidate_pick(m, ana, T, cands, S, p, inst, fut_px, n, scan=12):
-    """ML pick: among the top PDF-valid candidates (current rules), the 4 legs + futures the candidate model rates most
-    likely to profit. Always computed; it is the recommendation only when the model passed its release gate."""
-    from . import ml
-    if ml.STATE.get("model") is None or not ml.POOL_MODE:
-        return None
+    """ML picks among the top PDF-valid candidates (current rules): the 4 legs + futures each model rates most likely to
+    profit. v1 = ml.py candidate model; v2 = ml_v2 ensemble (shadow unless its benchmark checks passed).
+    Returns {"v1": best|None, "v2": best|None}."""
+    from . import ml, ml_v2
+    have1 = ml.STATE.get("model") is not None and ml.POOL_MODE
+    have2 = ml_v2.STATE.get("model") is not None
+    if not (have1 or have2):
+        return {"v1": None, "v2": None}
     bars = (m.get("bars") or {}).get("bars") or []
     rv20 = ml._rv([b["close"] for b in bars], 20)
     mf = ml.market_features(bars, (ana.get("atm_iv") or 0) / rv20 if rv20 else None, T * 365)
-    best = None
+    rows = []
     for rank, c in enumerate(cands[:scan]):
         try:
             legs, h, hr, ev = S_.finalize(c, n, S, T, p, inst, fut_px)
-            x = ml.pool_vector(mf, ml.cand_features(c["metrics"], rank, legs, hr["qty"], S))
+            cf = ml.cand_features(c["metrics"], rank, legs, hr["qty"], S)
+            rows.append({"rank": rank, "cf": cf, "_objs": (legs, hr, ev)})
+        except Exception:  # noqa: BLE001
+            continue
+    out = {"v1": None, "v2": None}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if have1:
+        for r in rows:
+            x = ml.pool_vector(mf, r["cf"])
             if x is None:
                 continue
             pr = float(ml.STATE["model"].predict_proba([x])[0, 1])
-            if best is None or pr > best["p"]:
-                best = {"p": pr, "rank": rank, "_objs": (legs, hr, ev)}
+            if out["v1"] is None or pr > out["v1"]["p"]:
+                out["v1"] = {"p": pr, "rank": r["rank"], "_objs": r["_objs"]}
+        if out["v1"]:
+            ml.STATE["recent"].append({"at": now, "symbol": m["symbol"], "variant": f"ML rank{out['v1']['rank']}", "p": round(out["v1"]["p"], 3)})
+    if have2 and mf and rows:
+        try:
+            ranked = ml_v2.rank_candidates(mf, [r["cf"] for r in rows])
+            if ranked:
+                i, pw, pr = ranked[0]
+                out["v2"] = {"p": pw, "risk": pr, "rank": rows[i]["rank"], "_objs": rows[i]["_objs"],
+                             "all": [{"rank": rows[j]["rank"], "p": round(a, 3), "big_loss_risk": round(b, 3)} for j, a, b in ranked]}
+                ml_v2.STATE.setdefault("recent", []).append({"at": now, "symbol": m["symbol"], "rank": rows[i]["rank"],
+                                                             "p": round(pw, 3), "big_loss_risk": round(pr, 3)})
+                del ml_v2.STATE["recent"][:-200]
         except Exception:  # noqa: BLE001
-            continue
-    if best:
-        ml.STATE["recent"].append({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "symbol": m["symbol"],
-                                   "variant": f"ML rank{best['rank']}", "p": round(best["p"], 3)})
-    return best
+            pass
+    return out
 
 
 def max_two_sided(cands, best, S, T, p, inst, fut_px, opts, scan=60):
@@ -430,16 +450,29 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         lm, hrm, evm = two_sided.pop("_objs")
         if not two_sided["same_as_recommended"]:
             comps.append(_config_summary("M", "Max profit in both directions (strongest weaker side)", lm, hrm, evm, S, em, p.capital, bool(inst)))
-    ml_pick = None
+    ml_pick = ml2_pick = None
     try:
-        ml_pick = ml_candidate_pick(m, ana, T, cands, S, p, inst, fut_px, n)
+        picks_ml = ml_candidate_pick(m, ana, T, cands, S, p, inst, fut_px, n)
+        ml_pick, ml2_pick = picks_ml["v1"], picks_ml["v2"]
         if ml_pick:
             lml, hrml, evml = ml_pick.pop("_objs")
             comps.append(_config_summary("ML", f"ML pick: candidate #{ml_pick['rank'] + 1} of {min(12, len(cands))}, highest predicted win probability",
                                          lml, hrml, evml, S, em, p.capital, bool(inst)))
             comps[-1]["ml_p"] = round(ml_pick["p"], 3)
+        if ml2_pick:
+            from . import ml_v2 as _v2
+            l2, hr2, ev2 = ml2_pick.pop("_objs")
+            comps.append(_config_summary("ML2", f"ML v2 pick: candidate #{ml2_pick['rank'] + 1} of {min(12, len(cands))} "
+                                         f"(5-model ensemble: ExtraTrees, LightGBM, XGBoost, CatBoost, logistic)",
+                                         l2, hr2, ev2, S, em, p.capital, bool(inst)))
+            comps[-1].update(ml_p=round(ml2_pick["p"], 3), big_loss_risk=round(ml2_pick["risk"], 3),
+                             ml_trade=ml2_pick["p"] > _v2.PICK_THRESHOLD, ml_ranking=ml2_pick["all"],
+                             ml_note=(f"Win probability {ml2_pick['p']:.0%}, big-loss (>=8% of margin) risk {ml2_pick['risk']:.0%}. "
+                                      + ("Above" if ml2_pick["p"] > _v2.PICK_THRESHOLD else "Below")
+                                      + f" the {_v2.PICK_THRESHOLD:.0%} trade threshold"
+                                      + ("" if ml2_pick["p"] > _v2.PICK_THRESHOLD else ": the v2 policy would skip this week") + "."))
     except Exception:  # noqa: BLE001
-        ml_pick = None
+        ml_pick = ml2_pick = None
     best_score = max(comps, key=lambda c: c["score"])
     two_id = "M" if any(c["id"] == "M" for c in comps) else "A"
     from .synth_backtest import LAST as _BT
@@ -461,12 +494,23 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     want = best_score["id"] if ADOPTED["variant"] == "BEST" else ADOPTED["variant"]
     if _ml.STATE.get("enabled") and any(c["id"] == "ML" for c in comps):
         want = "ML"  # the candidate model passed its gate: it beat every always-trade baseline out of sample
+    from . import ml_v2 as _v2
+    if (_v2.STATE.get("enabled") and (_v2.STATE.get("scope") == "all" or m["symbol"] in (_v2.STATE.get("tickers") or ())) and ml2_pick
+            and ml2_pick["p"] > _v2.PICK_THRESHOLD and any(c["id"] == "ML2" for c in comps)):
+        want = "ML2"  # v2 passed its benchmark checks on this ticker set and clears its trade threshold
     if want == "M" and not any(c["id"] == "M" for c in comps):
         want = "A"  # M picked the same legs as A this week
     rec = next((c for c in comps if c["id"] == want), None) or next(c for c in comps if c["id"] == "A")
     rec["adopted_note"] = (f"Adopted from the 52-week backtest: {ADOPTED['key']} ({DIST_LABEL[ADOPTED['dist']]}), best total P&L "
                            f"{ADOPTED['total']:+,.0f} with max drawdown {ADOPTED['max_drawdown']:,.0f}; hedge {p.hedge_factor:.0%}, unwind at short-strike touch."
                            + ("" if ADOPTED.get("profitable", ADOPTED["total"] > 0) else " No variant was profitable in the backtest: this is the least-bad one, not a proven edge."))
+    if rec["id"] == "ML2":
+        b = (_v2.STATE.get("report") or {})
+        m1 = (b.get("metrics_win") or {}).get(b.get("v1_champion"), {}); m2 = (b.get("metrics_win") or {}).get("v2:ensemble", {})
+        t1 = (b.get("trading_oos") or {}).get(b.get("v1_policy"), {}); t2 = (b.get("trading_oos") or {}).get(b.get("v2_policy"), {})
+        rec["adopted_note"] = (f"ML v2 pick: out of sample AUC {m2.get('auc')} vs v1 {m1.get('auc')}, Brier {m2.get('brier')} vs {m1.get('brier')}; "
+                               f"policy P&L {t2.get('total')} vs {t1.get('total')} (model-priced backtest, {b.get('n_oos_weeks')} ticker-weeks). "
+                               + ("" if _v2.STATE.get("scope") == "all" else " Adopted for your own tickers, where it beat the previous model; other tickers use the previous model."))
     if rec["id"] == "ML":
         g = (_ml.STATE.get("report") or {}).get("gate") or {}
         rec["adopted_note"] = (f"ML pick ({g.get('champion')}): passed its out-of-sample gate — AUC {g.get('auc')}, ML P&L "
@@ -499,7 +543,7 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
         "comparison": comps, "recommended": rec["id"],
         "adopted": dict(ADOPTED) | {"distance_rule": dist_rule, "label": DIST_LABEL[dist_rule]},
         "bt_per_ticker": bt_per_ticker(),
-        "picks": {"best_score": best_score["id"], "max_both_directions": two_id, "ml": "ML" if ml_pick else None},
+        "picks": {"best_score": best_score["id"], "max_both_directions": two_id, "ml": "ML" if ml_pick else None, "ml2": "ML2" if ml2_pick else None},
         "pdf_record": pdf_profile.record_summary(m["symbol"]),
         "recommendation": {
             "suggested": rec["label"], "id": rec["id"],
@@ -536,6 +580,11 @@ async def generate(symbol: str, expiry: str, opts: dict) -> dict:
     report["distance_bands"] = {k: v for k, v in bands.items()}
     report["max_two_sided"] = two_sided
     report["ml"] = _ml_block(m, ana, T, comps, report.get("picks") or {})
+    try:
+        from . import ml_v2 as _v2s
+        report["ml2"] = _v2s.summary()
+    except Exception as e:  # noqa: BLE001
+        report["ml2"] = {"available": False, "note": str(e)[:120]}
     # how the final, sized trade compares with the sheet
     fm = pdf_profile.metrics_for(legs, hr["qty"], S, T, p.capital, p)
     dist, per = pdf_profile.distance(fm, ref)

@@ -475,6 +475,10 @@ function picksBlock(r) {
   const mlc = c.find(x => x.id === pk.ml), ms = ((r.ml || {}).summary) || {};
   const mlWhy = mlc ? `The candidate model (${esc(ms.champion || "")}) scored the top ${12} PDF-valid structures on today's market and picked the one most likely to profit: ${pct(mlc.ml_p, 0)}. ` +
     (ms.enabled ? "It passed its out-of-sample gate, so this is the adopted recommendation." : `It has <strong>not</strong> passed its out-of-sample gate yet (AUC ${fmt((ms.gate || {}).auc, 2)}), so it is shown for reference only.`) : "";
+  const ml2c = c.find(x => x.id === pk.ml2), m2 = r.ml2 || {};
+  const ml2Why = ml2c ? `New 5-model ensemble (ExtraTrees, LightGBM, XGBoost, CatBoost, logistic) scored the top 12 PDF-valid structures: ${esc(ml2c.ml_note || "")} ` +
+    (m2.enabled ? `It beat the previous model out of sample, so it is adopted${m2.scope === "all" ? "" : " for your own tickers"}.` : "It has not beaten the previous model on every check yet, so it is shown for comparison only.") +
+    ` See <a href="#compare">Strategy comparison → Previous vs new ML</a>.` : "";
   const pdfc = c.find(x => x.id === "A");
   const pr = r.pdf_record || {}, inPdf = (pr.tickers || []).includes(r.symbol);
   const pdfWhy = "Built strictly from your PDF's rules: strike distances by days to expiry, the PDF ranking, and the PDF futures hedge. " +
@@ -489,6 +493,7 @@ function picksBlock(r) {
       x === a ? "Highest score in today's comparison (weaker-target profit plus half the worst loss within ±2σ, per dollar of capital)." :
       "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)).join("")}
     ${mlc && (!z || mlc.id !== z.id) ? pickCard(mlc, "ML pick — 4 legs + futures", mlWhy, "pick-b", r.hedge_instrument, r) : ""}
+    ${ml2c && (!z || ml2c.id !== z.id) ? pickCard(ml2c, `ML v2 pick — 4 legs + futures ${ml2c.ml_trade ? '<span class="tag conf">trade</span>' : '<span class="tag bad">skip this week</span>'}`, ml2Why, "pick-b", r.hedge_instrument, r) : ""}
     <p class="mut">Sections A–H below analyse variant A (the PDF-ranked legs); every variant is on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
 }

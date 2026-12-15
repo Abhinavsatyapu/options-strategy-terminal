@@ -1,0 +1,144 @@
+# Options Strategy Intelligence Terminal on Cloudflare (free plan).
+#  train     daily after the US close (and on first run): strategy backtest + adoption, ML v1 vs v2 on the liquid US universe
+#  snapshot  hourly in US market hours: every dashboard response for the watchlist -> deployed as Worker static assets
+#  ondemand  started by the Worker for a ticker / setting not in the snapshot -> result written to Workers KV
+# Required repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, APP_PASSWORD, SESSION_SECRET, GH_DISPATCH_TOKEN.
+# Optional data-provider secrets: MARKETDATA_TOKEN, ALPACA_API_KEY_ID, ALPACA_API_SECRET_KEY, ALPHAVANTAGE_API_KEY,
+#   TRADIER_TOKEN, EULERPOOL_API_KEY, FINNHUB_API_KEY. Optional variable: OSIT_WATCHLIST (comma-separated tickers).
+name: cloudflare
+on:
+  schedule:
+    - cron: "41 21 * * 1-5"      # train: 21:41 UTC, after the US close (03:11 IST)
+    - cron: "17 14-20 * * 1-5"   # snapshot: hourly through the US session
+  workflow_dispatch:
+    inputs:
+      mode: { description: "train | snapshot | ondemand", default: "snapshot", required: true }
+      job: { description: "on-demand job (JSON, set by the Worker)", default: "{}", required: false }
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.12"
+  OSIT_D1_ID: 11f9acb3-2cec-4af9-ac55-151fe9f14104
+  OSIT_KV_ID: 405a9a3ce5374304b0f7d93ce4598885
+  OSIT_WATCHLIST: ${{ vars.OSIT_WATCHLIST }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
+  ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+  ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+  ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+  TRADIER_TOKEN: ${{ secrets.TRADIER_TOKEN }}
+  TRADIER_SANDBOX: "true"
+  EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
+  FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.m.outputs.mode }}
+      need_train: ${{ steps.m.outputs.need_train }}
+    steps:
+      - id: m
+        env:
+          HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          EVENT: ${{ github.event_name }}
+          SCHED: ${{ github.event.schedule }}
+          INPUT: ${{ github.event.inputs.mode }}
+        run: |
+          if [ "$HAS_CF" != "true" ]; then  # not configured yet: do nothing (see docs/CLOUDFLARE.md)
+            echo "::notice::Cloudflare secrets not set yet - skipping. See docs/CLOUDFLARE.md"
+            echo "mode=skip" >> "$GITHUB_OUTPUT"; echo "need_train=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mode="$INPUT"
+          if [ "$EVENT" = "schedule" ]; then
+            if [ "$SCHED" = "41 21 * * 1-5" ]; then mode=train; else mode=snapshot; fi
+          fi
+          [ -z "$mode" ] && mode=snapshot
+          need=false
+          if [ "$mode" != "ondemand" ]; then
+            if [ "$mode" = "train" ] || ! git ls-remote --exit-code "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" refs/heads/cf-state >/dev/null; then need=true; fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"; echo "need_train=$need" >> "$GITHUB_OUTPUT"
+
+  train:
+    needs: plan
+    if: needs.plan.outputs.need_train == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: { group: osit-state, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - run: pip install -r backend/requirements.txt
+      - name: ML — previous (v1) vs new (v2) on the liquid US universe; better one is adopted
+        run: cd backend && python -m app.train_ml --out ../state/ml
+      - name: Strategy backtest + adoption (same as the API's boot task)
+        run: cd backend && python -m app.cfjob state --state ../state
+      - name: Save state to the cf-state branch
+        run: |
+          cd state
+          git init -q -b cf-state && git add -A
+          git -c user.name=osit-bot -c user.email=osit-bot@users.noreply.github.com commit -qm "state $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" cf-state
+
+  snapshot:
+    needs: [plan, train]
+    if: always() && (needs.plan.outputs.mode == 'snapshot' || needs.plan.outputs.mode == 'train') && needs.train.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency: { group: osit-deploy, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: cf-state, path: state }
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - run: pip install -r backend/requirements.txt
+      - name: Build snapshots with the unchanged Python API
+        run: cd backend && python -m app.cfjob snapshot --state ../state --out ../dist
+      - name: Add the dashboard
+        run: |
+          cp -r frontend/. dist/
+          echo 'window.OSIT_API = "";' > dist/js/config.js
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy the Worker + assets
+        working-directory: cloudflare
+        run: npx --yes wrangler@4 deploy
+      - name: Worker secrets
+        working-directory: cloudflare
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+        run: |
+          python3 -c 'import json,os; print(json.dumps({k: os.environ[k] for k in ("APP_PASSWORD","SESSION_SECRET","GH_DISPATCH_TOKEN") if os.environ.get(k)}))' > /tmp/s.json
+          npx --yes wrangler@4 secret bulk /tmp/s.json && rm -f /tmp/s.json
+
+  ondemand:
+    needs: plan
+    if: needs.plan.outputs.mode == 'ondemand'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: cf-state, path: state }
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - run: pip install -r backend/requirements.txt
+      - name: Compute and store in Workers KV
+        env: { JOB: "${{ github.event.inputs.job }}" }
+        run: cd backend && python -m app.cfjob ondemand --state ../state --job "$JOB"
+      - name: Mark the job failed (so the page stops waiting)
+        if: failure()
+        env: { JOB: "${{ github.event.inputs.job }}" }
+        run: |
+          key=$(python3 -c 'import json,os; print(json.loads(os.environ["JOB"]).get("job_key",""))')
+          [ -n "$key" ] && curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$OSIT_D1_ID/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data "$(python3 -c 'import json,sys; print(json.dumps({"sql": "UPDATE jobs SET status = '"'"'failed'"'"', error = '"'"'compute job failed'"'"' WHERE key = ?", "params": [sys.argv[1]]}))' "$key")" > /dev/null || true

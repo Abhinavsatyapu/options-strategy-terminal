@@ -4,4 +4,8 @@ httpx==0.28.1
 SQLAlchemy==2.0.36
 psycopg[binary]==3.2.3
 tzdata==2024.2
-scikit-learn==1.5.2
+scikit-learn==1.9.1
+xgboost==3.4.1
+lightgbm==4.7.0
+catboost==1.2.10
+hmmlearn==0.3.3

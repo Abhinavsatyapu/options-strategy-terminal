@@ -36,4 +36,12 @@ cd backend && python -m pytest -q           # engine + PDF replay tests
 
 ## Deploy
 
-`render.yaml` defines the API (Python web service) and the terminal (static site) in Singapore.
+**Cloudflare (free plan, current):** Worker + D1 + KV serve the dashboard; GitHub Actions runs the Python engine and ML
+hourly / daily / on demand. Setup and secrets: `docs/CLOUDFLARE.md`.
+
+`render.yaml` (legacy) defines the API (Python web service) and the terminal (static site) in Singapore.
+
+## ML
+
+Previous vs new strategy models, scores and the automatic adoption rule: `docs/ML_V2.md`. Retrain:
+`cd backend && python -m app.train_ml --out ../state/ml`.

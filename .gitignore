@@ -3,3 +3,12 @@ __pycache__/
 *.db
 .env
 .pytest_cache/
+
+# Cloudflare build + local dev
+dist/
+state/
+cloudflare/.dev.vars
+cloudflare/.wrangler/
+cloudflare/node_modules/
+backend/osit-job.db
+backend/osit.db

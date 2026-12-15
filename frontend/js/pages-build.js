@@ -166,6 +166,7 @@ OSIT.pages.compare = {
     ${perTickerPanel(r)}
     ${adoptionPanel(r)}
     ${mlReport(r)}
+    ${mlV2Report(r)}
     <section class="panel" style="margin-top:14px">${table([
       { h: "", left: 1, f: x => `<strong>${x.id === best.id || (two && x.id === two.id) ? "★ " : ""}${esc(x.id)}</strong>${x.id === best.id ? ' <span class="tag conf">Best score</span>' : ""}${two && x.id === two.id ? ' <span class="tag conf">Max both ways</span>' : ""}${x.id === "A" ? ' <span class="gold-stars" title="PDF version">★★★</span> <span class="tag">PDF version</span>' : ""}${x.id === r.recommended ? ' <span class="tag conf">★ Adopted (best backtest P&amp;L)</span>' : ""}${x.backtest_note ? ' <span class="tag bad">Lost in backtest</span>' : ""}` },
       { h: "Configuration", left: 1, k: "label" }, { h: "Legs", left: 1, f: x => `<span class="mut">${esc(x.legs.join("  "))}</span>` },
@@ -247,6 +248,54 @@ function mlReport(r) {
     <h3 style="margin-top:12px">Trading out of sample (champion)</h3>
     ${table([{ h: "Policy", left: 1, f: x => esc(pol(x.k)) }, { h: "Trades", f: x => fmt(x.trades, 0) }, { h: "Total P&L", f: x => signed(x.total) },
       { h: "Win rate", f: x => pct(x.win_rate, 0) }, { h: "Max drawdown", f: x => signed(x.max_drawdown) }], Object.entries(t).map(([k, v]) => ({ k, ...v })))}
+    <p class="mut">${esc(s.caveat || "")}</p>
+  </section>`;
+}
+
+
+function mlV2Report(r) {
+  const s = r.ml2 || {};
+  if (!s.available) return `<section class="panel" style="margin-top:14px"><h3>Previous vs new ML</h3><p class="mut">${esc(s.note || "not available")}</p></section>`;
+  const M = s.models || {}, H = s.holdout_models || {}, T = s.trading || {}, HT = s.holdout_trading || {}, v1 = s.v1_champion, v2 = "v2:ensemble";
+  const nm = k => k.replace("v0:render_extra_trees_15_tickers", "Previous as it ran on Render · ExtraTrees, your 15 tickers only").replace("v1:", "Previous, retrained on the universe · ").replace("v2(rejected):", "Tested, rejected · ").replace("rank(rejected):", "Tested, rejected · ").replace("v2:", "New · ")
+    .replace("lightgbm", "LightGBM").replace("extra_trees", "ExtraTrees").replace("random_forest", "Random forest").replace("gbm_shallow", "Gradient boosting (shallow)").replace("gbm", "Gradient boosting")
+    .replace("logreg", "Logistic regression").replace("ensemble_top3", "Average of top 3").replace("lightgbm", "LightGBM").replace("xgboost", "XGBoost")
+    .replace("catboost", "CatBoost").replace("ensemble+regime_feats", "Ensemble + market-regime (HMM) features").replace("stacked_meta", "Stacked meta-model")
+    .replace("lgbm_lambdarank", "LightGBM learning-to-rank").replace("· ensemble", "· 5-model ensemble");
+  const a = M[v1] || {}, b = M[v2] || {}, ha = H[v1] || {}, hb = H[v2] || {};
+  const d = (x, y, lowGood) => (isNum(x) && isNum(y)) ? `<span class="${(lowGood ? y < x : y > x) ? "pos" : y === x ? "" : "neg"}">${fmt(y, 3)}</span>` : "—";
+  const pol = k => k.replace(" pick p>0.55", ": trade the week's best structure if p > 55%").replace(" pick p>0.5", ": trade the best structure if p > 50%")
+    .replace(" pick", ": trade the best structure every week").replace("v0:render_extra_trees_15_tickers", "Previous as on Render (15 tickers)").replace("v1:", "Previous ").replace("v2:", "New ").replace("v2(rejected):", "Rejected ").replace("rank(rejected):", "Rejected ");
+  const tr = Object.entries(T).map(([k, v]) => ({ k, ...v })).sort((p, q) => q.total - p.total);
+  const ht = Object.entries(HT).map(([k, v]) => ({ k, ...v })).sort((p, q) => q.total - p.total);
+  const ck = (s.promotion || {}).checks || {};
+  return `<section class="panel" style="margin-top:14px">
+    <h3>Previous vs new ML (same strategy, same out-of-sample weeks) <span class="tag ${s.enabled ? "conf" : "bad"}">Adopted: ${esc(s.adopted === "v2" ? "new model (v2) everywhere" : s.adopted === "v1" ? "previous model (v1)" : s.adopted)}</span></h3>
+    <p class="mut">Both predict whether each of the week's 12 PDF-valid structures (4 legs + futures) makes money after costs, and the best one is traded. Scored walk-forward on ${fmt(s.n_oos_rows, 0)} structures (${fmt(s.n_oos_weeks, 0)} ticker-weeks) neither model saw, plus a holdout of ${(s.holdout_tickers || []).length} tickers never used in training. The better-scoring model is adopted automatically after every retrain. Trained ${esc((s.trained_at || "").slice(0, 16).replace("T", " "))} UTC.</p>
+    <div class="grid g4">
+      <div class="metric panel"><span class="v">${fmt(a.auc, 3)} → ${d(a.auc, b.auc)}</span><span class="k">AUC, previous → new (0.50 = random)</span></div>
+      <div class="metric panel"><span class="v">${fmt(a.brier, 4)} → ${d(a.brier, b.brier, 1)}</span><span class="k">Brier score (lower is better)</span></div>
+      <div class="metric panel"><span class="v">${pct(a.accuracy, 1)} → ${pct(b.accuracy, 1)}</span><span class="k">Accuracy (base win rate ${pct(b.base_rate, 0)})</span></div>
+      <div class="metric panel"><span class="v">${signed((T[s.v1_policy] || {}).total)} → ${signed((T[s.v2_policy] || {}).total)}</span><span class="k">P&amp;L of the live policy (trade only if p &gt; ${pct(s.threshold, 0)})</span></div>
+    </div>
+    ${table([{ h: "Model", left: 1, f: x => `${x.k === v2 || x.k === v1 ? "★ " : ""}${esc(nm(x.k))}` }, { h: "AUC", f: x => fmt(x.auc, 3) },
+      { h: "Worst fold AUC", f: x => fmt(x.worst_fold_auc, 3) }, { h: "Brier", f: x => fmt(x.brier, 4) }, { h: "Calibration error", f: x => fmt(x.ece, 3) },
+      { h: "Accuracy", f: x => pct(x.accuracy, 1) }, { h: "Top-10% precision", f: x => pct(x.precision_top10, 1) },
+      { h: "Unseen tickers AUC", f: x => H[x.k] ? fmt(H[x.k].auc, 3) : "—" }],
+      Object.entries(M).map(([k, v]) => ({ k, ...v })).sort((p, q) => q.auc - p.auc), "", x => x.k === v2 ? "best-row" : x.k === v1 ? "two-row" : "")}
+    <h3 style="margin-top:12px">Trading out of sample — one structure per ticker-week</h3>
+    ${table([{ h: "Policy", left: 1, f: x => esc(pol(x.k)) }, { h: "Trades", f: x => fmt(x.trades, 0) }, { h: "Total P&L", f: x => signed(x.total) },
+      { h: "Avg / trade", f: x => signed(x.avg) }, { h: "Win rate", f: x => pct(x.win_rate, 1) }, { h: "Max drawdown", f: x => signed(x.max_drawdown) },
+      { h: "Unseen tickers P&L", f: x => HT[x.k] ? signed(HT[x.k].total) : "—" }], tr, "", x => x.k === s.v2_policy ? "best-row" : x.k === s.v1_policy ? "two-row" : "")}
+    ${(() => { const u = (s.promotion || {}).user_tickers; if (!u) return "";
+      return `<h3 style="margin-top:12px">Your tickers (${esc((u.tickers || []).join(", "))}) <span class="tag ${u.v2_wins ? "conf" : "bad"}">${u.v2_wins ? "new model wins here — adopted" : "previous model kept"}</span></h3>` +
+      table([{ h: "", left: 1, f: x => x.n }, { h: "AUC", f: x => fmt(x.s.auc, 3) }, { h: "Brier", f: x => fmt(x.s.brier, 4) }, { h: "Accuracy", f: x => pct(x.s.accuracy, 1) },
+        { h: "Policy trades", f: x => fmt(x.b.trades, 0) }, { h: "Policy P&L", f: x => signed(x.b.total) }, { h: "Win rate", f: x => pct(x.b.win_rate, 1) }, { h: "Max drawdown", f: x => signed(x.b.max_drawdown) }],
+        [{ n: "Previous (v1)", s: u.v1, b: u.v1_policy }, { n: "New (v2 ensemble)", s: u.v2, b: u.v2_policy }], "", x => x.n.startsWith("New") && u.v2_wins ? "best-row" : ""); })()}
+    <h3 style="margin-top:12px">Adoption checks, whole universe (new must beat previous on all to be used everywhere)</h3>
+    <p>${Object.entries(ck).map(([k, v]) => `<span class="tag ${v ? "conf" : "bad"}">${v ? "✓" : "✗"} ${esc(k.replace(/_/g, " "))}</span>`).join(" ")}</p>
+    <p class="mut">Bootstrap over weeks: AUC difference ${fmt(((s.bootstrap || {}).auc_diff_v2_minus_v1 || {}).mean, 4)} (90% range ${esc(JSON.stringify(((s.bootstrap || {}).auc_diff_v2_minus_v1 || {}).ci90))}); policy P&amp;L difference ${signed(((s.bootstrap || {}).policy_pnl_diff_v2_minus_v1 || {}).mean)} (90% range ${esc(JSON.stringify(((s.bootstrap || {}).policy_pnl_diff_v2_minus_v1 || {}).ci90))}).
+    Downside engine (loss ≥ 8% of margin): AUC ${fmt((((s.other_tasks || {}).big_loss || {}).v2_ensemble || {}).auc, 3)}; upside-target touch: AUC ${fmt((((s.other_tasks || {}).up_touch || {}).v2_ensemble || {}).auc, 3)}.</p>
     <p class="mut">${esc(s.caveat || "")}</p>
   </section>`;
 }
