@@ -25,8 +25,20 @@ async def _get(path, params=None):
         r = await client().get(BASE + path, params=dict(params, token=settings.eulerpool_key), headers={"Accept": "application/json"})
     if r.status_code in (401, 403):
         raise ProviderError(f"Eulerpool rejected the key (HTTP {r.status_code})")
+    if r.status_code == 429:  # burst limit: wait as told (capped), then try twice more
+        import asyncio
+        for attempt in range(2):
+            try:
+                wait = min(float(r.headers.get("retry-after") or 0) or (5.0 * (attempt + 1)), 30.0)
+            except ValueError:
+                wait = 5.0 * (attempt + 1)
+            await asyncio.sleep(wait)
+            r = await client().get(BASE + path, params=params, headers={"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"})
+            if r.status_code != 429:
+                break
     if r.status_code == 429:
-        raise ProviderError("Eulerpool rate limit reached (HTTP 429)")
+        hints = {k: v for k, v in r.headers.items() if k.lower().startswith(("x-ratelimit", "ratelimit", "retry-after"))}
+        raise ProviderError(f"Eulerpool rate limit reached (HTTP 429){' ' + str(hints) if hints else ''}: {r.text[:200]}")
     if r.status_code >= 500:  # Cloudflare 52x = Eulerpool's servers unreachable: two short retries
         import asyncio
         for wait in (1.5, 4.0):
