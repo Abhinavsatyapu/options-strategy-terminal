@@ -125,12 +125,27 @@ def _write(out, rel, status, j, at):
     f.write_text(json.dumps(body, default=str, separators=(",", ":")))
 
 
+async def log_providers(c):
+    """One line per options provider (state + message) so failures are readable in the GitHub Actions log. No secrets."""
+    try:
+        st, j = await _call(c, "GET", "/api/status")
+        prov = (j or {}).get("providers") or {}
+        for ds, ps in (prov.items() if isinstance(prov, dict) else []):
+            for name, v in (ps.items() if isinstance(ps, dict) else []):
+                v = v if isinstance(v, dict) else {}
+                log("PROVIDER", ds, name, "|", "ok" if v.get("ok") else "FAIL", "|", str(v.get("message") or "")[:300])
+    except Exception as e:  # noqa: BLE001
+        log("provider status unavailable", e)
+
+
 async def ticker_bundle(c, sym, exp=None):
     """expirations, chain, analysis, hedges and the default strategy for one ticker -> {relative file: (status, json)}"""
     out = {}
     st, ex = await _call(c, "GET", f"/api/expirations/{sym}")
     out[file_for("GET", f"/api/expirations/{sym}")] = (st, ex)
     if st != 200:
+        log("expirations", sym, st, str((ex or {}).get("error") or (ex or {}).get("detail") or "")[:400])
+        await log_providers(c)
         return out
     exps = [exp] if exp else []
     if ex.get("default") and ex["default"] not in exps:
@@ -189,6 +204,7 @@ async def snapshot(state_dir, out):
         except Exception as e:  # noqa: BLE001
             log("symbols", e)
         await marks(c, out, at)
+        await log_providers(c)
     (Path(out) / "snap" / "meta.json").write_text(json.dumps({"at": at, "watchlist": syms, "secs": round(time.time() - t0)}))
     log(f"snapshot done in {time.time() - t0:.0f}s")
 
