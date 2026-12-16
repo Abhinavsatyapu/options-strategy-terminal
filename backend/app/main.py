@@ -366,7 +366,7 @@ async def status():
             "alpaca": "Free with an Alpaca paper account. 'indicative' feed is live but derived from OPRA (not exact exchange quotes); set ALPACA_OPTIONS_FEED=opra on a paid plan.",
             "tradier": "Real-time with a funded brokerage account token. Free sandbox token: options delayed 15 min, no Greeks (computed here and labelled).",
             "eulerpool": "Free key (100k requests/month). Options delay on the free plan is not documented, so it is labelled DELAYED.",
-            "yahoo": "Used only for daily bars / fallback spot. Not exchange-grade real-time; never used for options.",
+            "yahoo": "Daily bars, fallback spot, and option chains (no key). Option quotes delayed ~15 min, not exchange-grade: always labelled DELAYED; Greeks computed here from Yahoo's IV.",
             "hyperliquid": "Public info API; includes HIP-3 builder dexes (e.g. trade.xyz stock perps).",
             "binance": "Public USDⓈ-M API; TradFi stock perps. Binance blocks some server regions (e.g. US).",
         }}

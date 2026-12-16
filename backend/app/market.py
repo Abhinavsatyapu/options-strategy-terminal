@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, timezone, timedelta
 from .config import settings
-from .providers import alphavantage as av, finnhub, alpaca, marketdata, cboe, tradier, yahoo, perps, eulerpool
+from .providers import alphavantage as av, finnhub, alpaca, marketdata, cboe, tradier, yahoo, perps, eulerpool, yahoo_options
 from .providers.base import ProviderError, NotEntitled, now_iso
 from .engine.risk import quote_issues
 from .engine import bs
@@ -50,6 +50,10 @@ async def options_all(symbol: str) -> dict:
                 exps = await tradier.expirations(symbol)
                 c = {"provider": tradier.NAME + (" sandbox" if settings.tradier_sandbox else ""), "realtime": not settings.tradier_sandbox,
                      "expirations": exps, "lazy": "tradier", "delay_minutes": 0 if not settings.tradier_sandbox else 15, "fetched_at": now_iso(), "quotes": []}
+            elif name == "yahoo":
+                exps = await yahoo_options.expirations(symbol)
+                c = {"provider": yahoo_options.NAME, "realtime": False, "expirations": exps, "lazy": "yahoo",
+                     "delay_minutes": 15, "fetched_at": now_iso(), "quotes": []}
             elif name == "eulerpool":
                 if not eulerpool.enabled():
                     raise ProviderError("no API key")
@@ -113,7 +117,7 @@ async def expirations(symbol: str) -> dict:
 async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
     c = await options_all(symbol)
     if c.get("lazy"):
-        cc = await {"alpaca": alpaca, "marketdata": marketdata}.get(c["lazy"], tradier).chain(symbol, expiry)
+        cc = await {"alpaca": alpaca, "marketdata": marketdata, "yahoo": yahoo_options}.get(c["lazy"], tradier).chain(symbol, expiry)
         quotes = [dict(q) for q in cc["quotes"]]
         c = {**c, **{k: cc[k] for k in ("provider", "realtime", "delay_minutes", "fetched_at") if k in cc}}
     else:

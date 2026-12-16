@@ -22,7 +22,7 @@ class Settings:
     tradier_sandbox: bool = _b(os.getenv("TRADIER_SANDBOX"), False)
     finnhub_key: str = os.getenv("FINNHUB_API_KEY") or os.getenv("FINNHUB_KEY") or ""
     alphavantage_premium: bool = _b(os.getenv("ALPHAVANTAGE_PREMIUM"), False)  # free key = ~25 calls/day: earnings only
-    options_providers: list = field(default_factory=lambda: [x.strip() for x in os.getenv("OPTIONS_PROVIDERS", "marketdata,alpaca,finnhub,alphavantage,tradier,eulerpool,cboe").split(",") if x.strip()])
+    options_providers: list = field(default_factory=lambda: [x.strip() for x in os.getenv("OPTIONS_PROVIDERS", "marketdata,alpaca,finnhub,alphavantage,tradier,yahoo,eulerpool,cboe").split(",") if x.strip()])
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./osit.db")
     app_password: str = os.getenv("APP_PASSWORD", "")
     cors_origins: list = field(default_factory=lambda: [x.strip() for x in os.getenv("CORS_ORIGINS", "*").split(",")])
@@ -35,6 +35,9 @@ class Settings:
 settings = Settings()
 if "finnhub" not in settings.options_providers:  # added 2026-11-29: tried before the end-of-day sources
     settings.options_providers.insert(min(2, len(settings.options_providers)), "finnhub")
+if "yahoo" not in settings.options_providers:  # added 2026-12-16: delayed intraday chains, ahead of end-of-day sources
+    _i = settings.options_providers.index("eulerpool") if "eulerpool" in settings.options_providers else len(settings.options_providers)
+    settings.options_providers.insert(_i, "yahoo")
 for _p in ("alpaca", "marketdata"):  # live-capable feeds go first even if OPTIONS_PROVIDERS predates them
     if _p not in settings.options_providers:
         settings.options_providers.insert(0, _p)
