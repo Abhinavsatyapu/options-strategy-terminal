@@ -161,6 +161,8 @@ function renderReport() {
     if (noChain && r.symbol) pdfFutHistory(r.symbol);
     el.innerHTML = errorBox(r.error, noChain
       ? "None of the connected free sources lists options for this ticker. Check the symbol, or add a Tradier token (Settings & data connections) for wider coverage."
+      : /market is closed/i.test(r.error)
+      ? "The US options market is closed (Yahoo shows no bid/ask until 9:30 ET = 8:00 PM IST) and no earlier session is saved for this ticker yet. Analyse again after 8:00 PM IST; from then on the last session's quotes are kept for off-hours."
       : /on-demand job|compute job|GH_DISPATCH_TOKEN|not in the latest snapshot/i.test(r.error)
       ? "This ticker isn't in the hourly snapshot, so its data is computed on demand by GitHub Actions — and that job could not be started. Watchlist tickers (e.g. HOOD, AAPL) still work."
       : "Try another expiry, change capital, or check the Options chain page for missing quotes.") + (r.market ? marketBlock(r) : "") + `<div id="futHist"></div>`;

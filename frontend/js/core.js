@@ -36,6 +36,8 @@ async function api(path, opts = {}) {
   }
   if (r.status === 401) { OSIT.needLogin = true; throw new Error("Log in on the Settings page to use the terminal."); }
   if (!r.ok) throw new Error((j && (j.error || j.detail)) || `Request failed (${r.status})`);
+  // Cloudflare: a failed background computation is stored as {error, status} and served with HTTP 200
+  if (j && typeof j === "object" && j.error && Number(j.status) >= 400) throw new Error(j.error);
   return j;
 }
 

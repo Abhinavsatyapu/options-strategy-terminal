@@ -97,6 +97,7 @@ OSIT.generate = async (quiet) => {
   try {
     const r = await api("/api/strategy/generate", { method: "POST", body: { symbol: S().symbol, expiry: S().expiry, ...S().opts } });
     S().report = r;
+    if (!r || !r.data) throw new Error((r && (r.error || r.detail)) || "The strategy response was empty — try Analyse again.");
     const d = r.data;
     setStatus(d.chain_realtime ? "live" : "delayed", `${esc(r.symbol)} ${esc(d.chain_provider)}: ${d.chain_realtime ? "live" : d.chain_delay_minutes ? "delayed " + d.chain_delay_minutes + " min" : /end-of-day/.test(d.chain_provider || "") ? "previous close" : "delayed"}, updated ${time(d.chain_fetched_at)}${d.stale_quotes ? ", " + d.stale_quotes + " stale quotes" : ""}`);
   } catch (e) {

@@ -269,7 +269,7 @@ async def ondemand(state_dir, job):
                 body = j if st == 200 else {"error": (j or {}).get("error") or (j or {}).get("detail") or f"HTTP {st}", "status": st}
                 if isinstance(body, dict):
                     body["_snapshot_at"] = at
-                kv_put("r:" + rel, body)
+                kv_put("r:" + rel, body, ttl=120 if st != 200 else KV_TTL)  # errors expire fast, so a retry recomputes
             log("ticker bundle", job["symbol"], len(b), "results")
         else:
             if job["path"].startswith("/api/monitor/"):
@@ -278,7 +278,7 @@ async def ondemand(state_dir, job):
             body = j if st == 200 else {"error": (j or {}).get("error") or (j or {}).get("detail") or f"HTTP {st}", "status": st}
             if isinstance(body, dict):
                 body["_snapshot_at"] = at
-            kv_put(job["key"], body)
+            kv_put(job["key"], body, ttl=120 if st != 200 else KV_TTL)
             log("request", job["path"], st)
     if job.get("job_key"):
         d1("UPDATE jobs SET status = 'done' WHERE key = ?", [job["job_key"]])
