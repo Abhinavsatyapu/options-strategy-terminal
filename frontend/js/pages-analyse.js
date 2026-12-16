@@ -171,7 +171,7 @@ function renderReport() {
   }
   const ev = r.evaluation, t = ev.targets, h = r.hedge, m = ev.max;
   const hi = r.hedge_instrument;
-  el.innerHTML = pdfStrategyPanel(r) + picksBlock(r) + decisionBlock(r) + `
+  el.innerHTML = picksBlock(r) + decisionBlock(r) + `
   <section class="panel fut-headline" style="margin-top:14px">
     <div><span class="k">Futures hedge quantity</span>
       <span class="v ${h.qty < 0 ? "neg" : "pos"}">${h.direction} ${fmt(Math.abs(h.qty), Math.abs(h.qty) % 1 ? 3 : 0)}</span>
@@ -356,7 +356,7 @@ function decisionBlock(r) {
   const d = r.decision; if (!d) return "";
   const take = d.decision === "TAKE TRADE";
   return `<section class="panel decision ${take ? "take" : "skip"}"><div class="row" style="justify-content:space-between">
-    <div><h3>A. Market view and decision <span class="tag conf">★ Adopted (best backtest P&amp;L): ${esc(r.recommended)} · ${esc(r.adopted && r.adopted.dist === "sigma" ? "old σ rule" : "current PDF rule")} · ${pct(r.params && r.params.hedge_factor, 0)} hedge</span></h3><p class="verdict">${take ? "Take trade" : "No trade"}</p><p>${esc(d.summary)}</p></div>
+    <div><h3>A. Market view and decision <span class="tag conf">Adopted (best backtest P&amp;L): ${esc(r.recommended)} · ${esc(r.adopted && r.adopted.dist === "sigma" ? "old σ rule" : "current PDF rule")} · ${pct(r.params && r.params.hedge_factor, 0)} hedge</span></h3><p class="verdict">${take ? "Take trade" : "No trade"}</p><p>${esc(d.summary)}</p></div>
     <div class="mut">${esc(r.symbol)} ${esc(r.expiry)}, underlying ${fmt(r.data && r.data.chain_spot)}, ${r.market ? esc(r.market.trend.label.toLowerCase()) + ", ATM IV " + pct(r.market.atm_iv) + ", HV20 " + pct(r.market.hv20) : ""}</div></div>
     ${r.expiry_suggestion ? `<p class="row"><span>This expiry can't collect time decay the way your sheet's trades do. <strong>${esc(r.expiry_suggestion.expiry)}</strong> can (${esc(r.expiry_suggestion.legs.join("  "))}).</span>
       <button class="primary" onclick="OSIT.useExpiry('${esc(r.expiry_suggestion.expiry)}')">Use ${esc(r.expiry_suggestion.expiry)}</button></p>` : ""}
@@ -488,19 +488,57 @@ function picksBlock(r) {
   const pr = r.pdf_record || {}, inPdf = (pr.tickers || []).includes(r.symbol);
   const pdfWhy = "Built strictly from your PDF's rules: strike distances by days to expiry, the PDF ranking, and the PDF futures hedge. " +
     (inPdf ? `${esc(r.symbol)} is in your PDF, so its own distance factor is used.` : `${esc(r.symbol || "This ticker")} is not in your PDF, so the distance fit from all 79 PDF trades is used.`);
-  const gold = '<span class="gold-stars" aria-label="three stars">★★★</span>';
   const also = [a, b].filter((x, i, arr) => x && (!z || x.id !== z.id) && (!pdfc || x.id !== pdfc.id) && arr.findIndex(y => y && y.id === x.id) === i);
+  const shown = [pdfc, z, ...also, mlc && (!z || mlc.id !== z.id) ? mlc : null, ml2c && (!z || ml2c.id !== z.id) ? ml2c : null]
+    .filter((x, i, arr) => x && arr.findIndex(y => y && y.id === x.id) === i);
+  const best = bestOverall(r, shown);
+  const T = (x, t) => (best && x && x.id === best.id ? `<span class="gold-stars" aria-label="best">★</span> Best overall · ` : "") + t;
+  const C = (x, cls) => cls + (best && x && x.id === best.id ? " pdf-gold" : "");
+  const W = x => best && x && x.id === best.id ? `<strong>${esc(best.why)}</strong> ` : "";
   return `<div class="picks">
+    ${best ? `<p class="mut">★ marks the best of these suggestions overall: ranked on 52-week backtest P&amp;L, score and ML win probability (same model for every card), ranks added up. Not a guarantee — prices are delayed; decide on live quotes.</p>` : ""}
     ${pdfc && z && pdfc.id === z.id
-      ? warn(z) + pickCard(z, `${gold} PDF version · ★ Adopted — best backtest P&amp;L`, pdfWhy + " It is also the adopted pick: " + zWhy, "pick-a pdf-gold", r.hedge_instrument, r)
-      : warn(pdfc) + pickCard(pdfc, `${gold} PDF version`, pdfWhy, "pdf-gold", r.hedge_instrument, r) + warn(z) + pickCard(z, "★ Adopted — best backtest P&amp;L", zWhy, "pick-a", r.hedge_instrument, r)}
-    ${also.map(x => pickCard(x, x === a ? "Also shown — Best score today" : "Also shown — Max profit in both directions today",
-      x === a ? "Highest score in today's comparison (weaker-target profit plus half the worst loss within ±2σ, per dollar of capital)." :
-      "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule.", "pick-b", r.hedge_instrument, r)).join("")}
-    ${mlc && (!z || mlc.id !== z.id) ? pickCard(mlc, "ML pick — 4 legs + futures", mlWhy, "pick-b", r.hedge_instrument, r) : ""}
-    ${ml2c && (!z || ml2c.id !== z.id) ? pickCard(ml2c, `ML v2 pick — 4 legs + futures ${ml2c.ml_trade ? '<span class="tag conf">trade</span>' : '<span class="tag bad">skip this week</span>'}`, ml2Why, "pick-b", r.hedge_instrument, r) : ""}
+      ? warn(z) + pickCard(z, T(z, "PDF version · Adopted — best backtest P&amp;L"), W(z) + pdfWhy + " It is also the adopted pick: " + zWhy, C(z, "pick-a"), r.hedge_instrument, r)
+      : warn(pdfc) + pickCard(pdfc, T(pdfc, "PDF version"), W(pdfc) + pdfWhy, C(pdfc, "pick-b"), r.hedge_instrument, r) + warn(z) + pickCard(z, T(z, "Adopted — best backtest P&amp;L"), W(z) + zWhy, C(z, "pick-a"), r.hedge_instrument, r)}
+    ${also.map(x => pickCard(x, T(x, x === a ? "Also shown — Best score today" : "Also shown — Max profit in both directions today"),
+      W(x) + (x === a ? "Highest score in today's comparison (weaker-target profit plus half the worst loss within ±2σ, per dollar of capital)." :
+      "Largest profit at whichever target pays less (at expiry, after costs), among candidates that meet every PDF rule."), C(x, "pick-b"), r.hedge_instrument, r)).join("")}
+    ${mlc && (!z || mlc.id !== z.id) ? pickCard(mlc, T(mlc, "ML pick — 4 legs + futures"), W(mlc) + mlWhy, C(mlc, "pick-b"), r.hedge_instrument, r) : ""}
+    ${ml2c && (!z || ml2c.id !== z.id) ? pickCard(ml2c, T(ml2c, `ML v2 pick — 4 legs + futures ${ml2c.ml_trade ? '<span class="tag conf">trade</span>' : '<span class="tag bad">skip this week</span>'}`), W(ml2c) + ml2Why, C(ml2c, "pick-b"), r.hedge_instrument, r) : ""}
     <p class="mut">Sections A–H below analyse variant A (the PDF-ranked legs); every variant is on <a href="#compare">Strategy comparison</a>. Prices are not live: decide only on live quotes.</p>
   </div>`;
+}
+
+// Best of the shown suggestions: rank each card on backtest P&L, score and ML win probability, add the ranks.
+function cardBacktest(r, x) {
+  const rows = ((r.adopted || {}).candidates) || [], dist = (r.adopted || {}).dist;
+  const pre = dist === "sigma" ? "old:" : "";
+  const want = x.id === r.recommended ? String((r.adopted || {}).key || "") : null;
+  const row = (want && rows.find(k => k.key === want)) || rows.find(k => k.key === pre + x.id) ||
+    rows.find(k => k.key.startsWith(pre + x.id + "@")) || rows.find(k => k.key === x.id || k.key.startsWith(x.id + "@"));
+  return row ? { total: row.total, win_rate: row.win_rate } : null;
+}
+function cardProb(r, x) {
+  const p = (((r.ml || {}).predictions) || {})[x.id];
+  return p != null ? p : (x.ml_p != null ? x.ml_p : null);
+}
+function bestOverall(r, cards) {
+  if (!cards || cards.length < 2) return null;
+  const m = cards.map(x => ({ x, bt: cardBacktest(r, x), sc: isNum(x.score) ? x.score : null, p: cardProb(r, x) }));
+  const rank = key => {
+    const have = m.filter(o => o[key] != null).sort((u, v) => v[key] - u[key]);
+    const avg = (have.length + 1 + m.length) / 2;  // missing value -> middle rank, neither rewarded nor punished hard
+    m.forEach(o => { o["r_" + key] = o[key] != null ? have.indexOf(o) + 1 : avg; });
+  };
+  m.forEach(o => { o.btv = o.bt ? o.bt.total : null; });
+  rank("btv"); rank("sc"); rank("p");
+  m.forEach(o => { o.sum = o.r_btv + o.r_sc + o.r_p; });
+  m.sort((u, v) => u.sum - v.sum || (v.p ?? -1) - (u.p ?? -1) || (v.sc ?? -1e9) - (u.sc ?? -1e9));
+  const w = m[0];
+  if (Math.min(w.x.up_expiry_net, w.x.down_expiry_net) <= 0) return null;  // never star a setup that loses at a target
+  const bits = [w.bt ? `backtest ${signed(w.bt.total)} (#${w.r_btv})` : "no backtest for this card",
+                w.sc != null ? `score ${fmt(w.sc, 2)} (#${w.r_sc})` : "", w.p != null ? `win probability ${pct(w.p, 0)} (#${w.r_p})` : ""].filter(Boolean);
+  return { id: w.x.id, why: `★ Best overall of ${m.length} suggestions: ${bits.join(", ")}.` };
 }
 
 function pdfStrategyPanel(r) {
@@ -530,7 +568,7 @@ function pdfScanCard(x) {
     (x.decision ? ` <span class="tag ${x.decision === "TAKE TRADE" ? "conf" : "bad"}">${esc(x.decision)}</span>` : "") + (x.realtime === false ? ' <span class="tag">prices not live</span>' : "");
   if (!x.cards || !x.cards.length) return `<section class="panel" style="margin-bottom:10px"><h3>${head}</h3><p class="neg">${esc(x.error || "No candidate met the PDF rules with usable quotes.")}</p></section>`;
   const pdf = x.cards.find(c => c.role === "pdf"), others = x.cards.filter(c => c.role !== "pdf");
-  const role = { adopted: "★ Adopted (best backtest P&amp;L)", best_score: "Best score", max_both: "Max profit both ways", ml: "ML pick (reference)" };
+  const role = { adopted: "Adopted (best backtest P&amp;L)", best_score: "Best score", max_both: "Max profit both ways", ml: "ML pick (reference)" };
   const legs = c => (c.legs || []).map(l => esc(l.replace("+", "BUY ").replace("−", "SELL "))).join(" · ");
   const seen = new Set(pdf ? [pdf.id] : []);
   const rows = others.filter(c => !seen.has(c.id + c.role) && (seen.add(c.id + c.role), true)).map(c => ({ ...c, same: pdf && c.id === pdf.id }));
