@@ -46,3 +46,34 @@ def test_crumb_then_chain(monkeypatch):
     call = next(q for q in c["quotes"] if q["kind"] == "C")
     assert call["mid"] == 3.2 and call["iv"] == 0.62 and call["multiplier"] == 100 and call["expiry"] == "2026-12-30"
     assert any("getcrumb" in u for u in seen) and any(f"date={T2}" in u for u in seen)
+
+
+def _closed_payload(ts):
+    p = _payload(ts)
+    for side in ("calls", "puts"):
+        for o in p["optionChain"]["result"][0]["options"][0][side]:
+            o.update(bid=0, ask=0, impliedVolatility=0.03125)
+    return p
+
+
+def test_market_closed_uses_saved_session_or_explains(monkeypatch, tmp_path):
+    import pytest
+    from app.providers.base import ProviderError
+    monkeypatch.setattr(yo, "_DIR", str(tmp_path))
+    state = {"closed": False}
+
+    def handler(req):
+        d = int(req.url.params.get("date") or T1)
+        return httpx.Response(200, json=_closed_payload(d) if state["closed"] else _payload(d))
+    cl = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(yo, "client", lambda: cl)
+    CACHE._d.clear()
+    state["closed"] = True
+    with pytest.raises(ProviderError, match="market is closed"):  # nothing saved yet: honest error, no fake prices
+        asyncio.run(yo.chain("MU", "2026-12-23"))
+    CACHE._d.clear(); state["closed"] = False
+    asyncio.run(yo.chain("MU", "2026-12-23"))          # open market: two-sided quotes saved
+    CACHE._d.clear(); state["closed"] = True
+    c = asyncio.run(yo.chain("MU", "2026-12-23"))      # closed again: last session's real quotes, labelled
+    assert c["saved_session"] and "last session quotes" in c["provider"]
+    assert all(q["bid"] and q["ask"] for q in c["quotes"])

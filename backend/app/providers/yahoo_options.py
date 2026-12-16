@@ -54,6 +54,31 @@ async def _get(symbol, date_ts=None):
     return res
 
 
+import gzip, json as _json, os as _os, re as _re
+_DIR = _os.path.join(_os.environ.get("EULERPOOL_CACHE_DIR", "/tmp/osit_eulerpool"), "yahoo")  # kept between Actions runs
+
+
+def _path(symbol, expiry):
+    return _os.path.join(_DIR, _re.sub(r"[^A-Z0-9._-]", "_", symbol.upper()) + "_" + expiry + ".json.gz")
+
+
+def _save(symbol, expiry, c):
+    try:
+        _os.makedirs(_DIR, exist_ok=True)
+        with gzip.open(_path(symbol, expiry), "wt") as f:
+            _json.dump(c, f)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _load(symbol, expiry):
+    try:
+        with gzip.open(_path(symbol, expiry), "rt") as f:
+            return _json.load(f)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _iso(ts):
     return datetime.fromtimestamp(ts, tz=timezone.utc).date().isoformat()
 
@@ -92,6 +117,8 @@ def _parse(symbol, res, expiry):
                     continue
                 bid, ask = fnum(o.get("bid")), fnum(o.get("ask"))
                 iv = fnum(o.get("impliedVolatility"))
+                if not bid and not ask:  # market closed: Yahoo zeroes bid/ask and reports a placeholder IV
+                    bid = ask = iv = None
                 qq = mk_quote(kind, k, expiry, bid if bid else None, ask if ask else None, fnum(o.get("lastPrice")),
                               iv if iv and 0.01 < iv < 5 else None, None, None, None, None,
                               fnum(o.get("openInterest")), fnum(o.get("volume")), o.get("contractSymbol"),
@@ -111,6 +138,16 @@ async def chain(symbol, expiry):
         quotes, q = _parse(symbol, res, expiry)
         if not quotes:
             raise ProviderError(f"Yahoo returned no contracts for {symbol} {expiry}")
-        return {"provider": NAME, "realtime": False, "delay_minutes": 15, "fetched_at": now_iso(),
-                "as_of": _quote_time(q.get("regularMarketTime")), "quotes": quotes, "spot": fnum(q.get("regularMarketPrice"))}
+        c = {"provider": NAME, "realtime": False, "delay_minutes": 15, "fetched_at": now_iso(),
+             "as_of": _quote_time(q.get("regularMarketTime")), "quotes": quotes, "spot": fnum(q.get("regularMarketPrice"))}
+        two_sided = sum(1 for x in quotes if x.get("bid") and x.get("ask"))
+        if two_sided >= max(1, len(quotes) // 10):  # closed market = all zero
+            _save(symbol, expiry, c)
+            return c
+        old = _load(symbol, expiry)  # market closed: last session's real quotes, labelled (they show as stale -> NO TRADE)
+        if old:
+            return dict(old, provider=f"{NAME} — last session quotes saved {str(old.get('fetched_at'))[:16].replace('T', ' ')} UTC "
+                                      "(Yahoo shows no bid/ask while the market is closed)", fetched_at=now_iso(), saved_session=True)
+        raise ProviderError(f"Yahoo shows no bid/ask for {symbol} {expiry} while the US options market is closed "
+                            "(opens 9:30 ET = 8:00 PM IST), and no earlier session is saved yet. Quotes appear once the market opens.")
     return await CACHE.get(("yo_chain", symbol.upper(), expiry), 60, fetch)
