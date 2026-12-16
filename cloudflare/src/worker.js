@@ -241,7 +241,7 @@ export default {
     return env.ASSETS.fetch(req);
   },
   // Cloudflare cron (wrangler.jsonc) starts the GitHub job on time: GitHub's own schedule fires late or not at all.
-  // 14:17-20:17 UTC Mon-Fri = hourly snapshot in the US session; 21:17 UTC = after the close: retrain + model adoption.
+  // 14:47-20:47 UTC Mon-Fri = hourly snapshot in the US session; 21:17 UTC = after the close: retrain + model adoption.
   async scheduled(event, env, ctx) {
     const hour = new Date(event.scheduledTime).getUTCHours();
     const mode = hour === 21 ? "train" : "snapshot";

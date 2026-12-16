@@ -35,6 +35,33 @@ def watchlist():
     return tuple(x.strip().upper() for x in w.split(",") if x.strip()) if w else WATCHLIST_DEFAULT
 
 
+def recent_tickers(days=7, limit=20):
+    """Tickers the user opened on demand in the last `days` (D1 jobs table), so the hourly snapshot refreshes and saves
+    their chains during US hours and they keep working off-hours. Best effort: [] if D1 is unreachable."""
+    try:
+        since = int((time.time() - days * 86400) * 1000)
+        rows = d1("SELECT key, body FROM jobs WHERE created_at > ? ORDER BY created_at DESC LIMIT 500", [since])
+    except Exception as e:  # noqa: BLE001
+        log("recent tickers unavailable", e)
+        return []
+    out = []
+    for r in rows:
+        sym = None
+        k = str(r.get("key") or "")
+        if k.startswith("t:"):
+            sym = k.split(":")[1]
+        else:
+            try:
+                b = json.loads(r.get("body") or "{}")
+                sym = ((b.get("body") or {}).get("symbol")) if isinstance(b.get("body"), dict) else None
+            except Exception:  # noqa: BLE001
+                pass
+        sym = (sym or "").upper()
+        if sym and len(sym) <= 10 and sym.replace(".", "").replace("-", "").isalnum() and sym not in out:
+            out.append(sym)
+    return out[:limit]
+
+
 def file_for(method, path):
     """Static snapshot file for a GET path (must match worker.js snapPath)."""
     p = path.split("?")[0].strip("/")
@@ -168,6 +195,9 @@ async def snapshot(state_dir, out):
     Path(out).mkdir(parents=True, exist_ok=True)
     async with await _client(main) as c:
         syms = watchlist()
+        extra = [t for t in recent_tickers() if t not in syms]
+        if extra:
+            log("also refreshing recently opened tickers:", ", ".join(extra))
         sem = asyncio.Semaphore(3)
 
         async def one(s):
@@ -177,7 +207,7 @@ async def snapshot(state_dir, out):
                 except Exception as e:  # noqa: BLE001
                     log("bundle", s, e)
                     return {}
-        for b in await asyncio.gather(*[one(s) for s in syms]):
+        for b in await asyncio.gather(*[one(s) for s in tuple(syms) + tuple(extra)]):
             for rel, (st, j) in b.items():
                 _write(out, rel, st, j, at)
         for path in GLOBAL_GETS:  # after the bundles so status shows the providers just used

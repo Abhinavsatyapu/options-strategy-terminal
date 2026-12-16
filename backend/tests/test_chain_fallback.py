@@ -36,3 +36,13 @@ def test_lazy_failure_without_alternative_keeps_original_error(monkeypatch):
     import pytest
     with pytest.raises(ProviderError, match="market is closed"):
         asyncio.run(market.chain("MU", "2026-12-24", 100.0, 0.02))
+
+
+def test_recent_tickers_from_jobs(monkeypatch):
+    from app import cfjob
+    rows = [{"key": "t:MU:", "body": "{}"}, {"key": "t:HOOD:2026-12-24", "body": "{}"},
+            {"key": "q:abc", "body": '{"kind":"request","body":{"symbol":"amd","expiry":"2026-12-24"}}'},
+            {"key": "q:def", "body": '{"kind":"request","path":"/api/scanner","body":{"symbols":["X"]}}'},
+            {"key": "t:MU:2026-12-31", "body": "{}"}]
+    monkeypatch.setattr(cfjob, "d1", lambda sql, params=None: rows)
+    assert cfjob.recent_tickers() == ["MU", "HOOD", "AMD"]

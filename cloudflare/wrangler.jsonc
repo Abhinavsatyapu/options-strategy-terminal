@@ -23,6 +23,7 @@
     "GITHUB_REF": "main"
   },
   "observability": { "enabled": true },
-  // Starts the GitHub job on time (see scheduled() in src/worker.js): hourly 14:17-20:17 UTC, 21:17 UTC = retrain.
-  "triggers": { "crons": ["17 14-21 * * MON-FRI"] }
+  // Starts the GitHub job on time (see scheduled() in src/worker.js): snapshot hourly 14:47-20:47 UTC (US session,
+  // last one ~13 min before the close, so off-hours views use near-close quotes); 21:17 UTC = retrain + adoption.
+  "triggers": { "crons": ["47 14-20 * * MON-FRI", "17 21 * * MON-FRI"] }
 }
