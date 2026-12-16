@@ -496,7 +496,7 @@ function picksBlock(r) {
   const C = (x, cls) => cls + (best && x && x.id === best.id ? " pdf-gold" : "");
   const W = x => best && x && x.id === best.id ? `<strong>${esc(best.why)}</strong> ` : "";
   return `<div class="picks">
-    ${best ? `<p class="mut">★ marks the best of these suggestions overall: ranked on 52-week backtest P&amp;L, score and ML win probability (same model for every card), ranks added up. Not a guarantee — prices are delayed; decide on live quotes.</p>` : ""}
+    ${best ? `<p class="mut">★ marks the best of these suggestions overall: only cards that profit at both targets qualify; they are ranked on 52-week backtest P&amp;L, score and ML win probability (same model for every card), ranks added up. Not a guarantee — prices are delayed; decide on live quotes.</p>` : ""}
     ${pdfc && z && pdfc.id === z.id
       ? warn(z) + pickCard(z, T(z, "PDF version · Adopted — best backtest P&amp;L"), W(z) + pdfWhy + " It is also the adopted pick: " + zWhy, C(z, "pick-a"), r.hedge_instrument, r)
       : warn(pdfc) + pickCard(pdfc, T(pdfc, "PDF version"), W(pdfc) + pdfWhy, C(pdfc, "pick-b"), r.hedge_instrument, r) + warn(z) + pickCard(z, T(z, "Adopted — best backtest P&amp;L"), W(z) + zWhy, C(z, "pick-a"), r.hedge_instrument, r)}
@@ -523,8 +523,10 @@ function cardProb(r, x) {
   return p != null ? p : (x.ml_p != null ? x.ml_p : null);
 }
 function bestOverall(r, cards) {
-  if (!cards || cards.length < 2) return null;
-  const m = cards.map(x => ({ x, bt: cardBacktest(r, x), sc: isNum(x.score) ? x.score : null, p: cardProb(r, x) }));
+  // only cards that profit at BOTH targets (up and down, at expiry after costs) can be starred
+  const both = (cards || []).filter(x => isNum(x.up_expiry_net) && isNum(x.down_expiry_net) && Math.min(x.up_expiry_net, x.down_expiry_net) > 0);
+  if (!both.length || (cards || []).length < 2) return null;
+  const m = both.map(x => ({ x, bt: cardBacktest(r, x), sc: isNum(x.score) ? x.score : null, p: cardProb(r, x) }));
   const rank = key => {
     const have = m.filter(o => o[key] != null).sort((u, v) => v[key] - u[key]);
     const avg = (have.length + 1 + m.length) / 2;  // missing value -> middle rank, neither rewarded nor punished hard
@@ -535,10 +537,9 @@ function bestOverall(r, cards) {
   m.forEach(o => { o.sum = o.r_btv + o.r_sc + o.r_p; });
   m.sort((u, v) => u.sum - v.sum || (v.p ?? -1) - (u.p ?? -1) || (v.sc ?? -1e9) - (u.sc ?? -1e9));
   const w = m[0];
-  if (Math.min(w.x.up_expiry_net, w.x.down_expiry_net) <= 0) return null;  // never star a setup that loses at a target
   const bits = [w.bt ? `backtest ${signed(w.bt.total)} (#${w.r_btv})` : "no backtest for this card",
                 w.sc != null ? `score ${fmt(w.sc, 2)} (#${w.r_sc})` : "", w.p != null ? `win probability ${pct(w.p, 0)} (#${w.r_p})` : ""].filter(Boolean);
-  return { id: w.x.id, why: `★ Best overall of ${m.length} suggestions: ${bits.join(", ")}.` };
+  return { id: w.x.id, why: `★ Best overall of ${m.length} suggestion${m.length > 1 ? "s" : ""} that profit at both targets (of ${cards.length} shown): ${bits.join(", ")}.` };
 }
 
 function pdfStrategyPanel(r) {
