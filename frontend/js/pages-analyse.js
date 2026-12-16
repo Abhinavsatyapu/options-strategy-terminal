@@ -547,6 +547,7 @@ function provState(x) {
   const m = (x.message || "").toLowerCase();
   if (/no api key|no token|not configured|no key/.test(m)) return '<span class="mut">not set up</span>';
   if (/not needed/.test(m)) return '<span class="mut">not needed</span>';
+  if (/quota used up|monthly request limit|quota_exceeded/.test(m)) { const r = (x.message || "").match(/resets ([^;.)]+)/); return `<span class="mut">free quota used up${r ? " (resets " + esc(r[1]) + ")" : ""}</span>`; }
   if (/servers are down|outage/.test(m)) return '<span class="neg">provider outage</span>';
   if (/plan does not include|don't have access|not entitled|premium/.test(m)) return '<span class="mut">not on your plan</span>';
   if (/refus|blocks this server/.test(m)) return '<span class="mut">blocked for cloud servers</span>';

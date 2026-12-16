@@ -197,7 +197,7 @@ OSIT.pages.settings = {
       document.getElementById("srv").innerHTML = `<dl class="kv"><dt>Alpha Vantage key</dt><dd>${cfg.alphavantage ? '<span class="pos">set</span>' : '<span class="neg">not set</span>'}</dd>
         <dt>Tradier token</dt><dd>${cfg.tradier ? esc(cfg.tradier_mode) : "not set"}</dd><dt>Options provider order</dt><dd>${esc(cfg.options_provider_order.join(" → "))}</dd>
         <dt>Database</dt><dd>${esc(cfg.database)}</dd><dt>Server time</dt><dd>${time(st.time)}</dd></dl>` +
-        Object.entries(st.providers).map(([ds, ps]) => `<h3 style="margin-top:12px">${esc(ds)}</h3>` + table([{ h: "Provider", left: 1, f: x => esc(x[0]) }, { h: "State", f: x => x[1].ok ? '<span class="pos">connected</span>' : '<span class="neg">failed</span>' },
+        Object.entries(st.providers).map(([ds, ps]) => `<h3 style="margin-top:12px">${esc(ds)}</h3>` + table([{ h: "Provider", left: 1, f: x => esc(x[0]) }, { h: "State", f: x => x[1].ok ? '<span class="pos">connected</span>' : provState(x[1]) },
           { h: "Feed", f: x => x[1].realtime == null ? "—" : feedTag(x[1].realtime) }, { h: "Last checked", f: x => time(x[1].at) }, { h: "Message", left: 1, f: x => `<span class="mut">${esc(x[1].message || "")}</span>` }], Object.entries(ps))).join("");
       document.getElementById("notes").innerHTML = `<dl class="kv">${Object.entries(st.notes).map(([k, x]) => `<dt>${esc(k)}</dt><dd style="text-align:left">${esc(x)}</dd>`).join("")}</dl>`;
     } catch (e) { document.getElementById("srv").innerHTML = errorBox(e); }
