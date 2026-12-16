@@ -35,11 +35,14 @@ async def _get(symbol, date_ts=None):
     params = {}
     if date_ts:
         params["date"] = str(date_ts)
+    if _crumb["v"]:  # reuse the session's crumb: one request per call instead of two
+        params["crumb"] = _crumb["v"]
     r = await client().get(BASE + symbol.upper(), params=params)
     if r.status_code in (401, 403) or (r.status_code == 200 and "Invalid Crumb" in r.text[:300]):
         for force in (False, True):
             crumb = await _get_crumb(force)
             r = await client().get(BASE + symbol.upper(), params=dict(params, crumb=crumb))
+            params["crumb"] = crumb
             if r.status_code == 200:
                 break
     if r.status_code == 429:

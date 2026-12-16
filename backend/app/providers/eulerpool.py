@@ -3,11 +3,13 @@ Response: {ticker, asOf, totalExpirations, returnedExpirations, expirations: {ex
 Per-contract field names are not documented, so several common spellings are accepted and the first contract's keys are
 recorded for verification. Data is labelled DELAYED unless timestamps prove otherwise."""
 from __future__ import annotations
+import time
 from datetime import datetime, timezone
 from .base import client, CACHE, ProviderError, fnum, mk_quote, now_iso, parse_occ
 from ..config import settings
 
 NAME = "Eulerpool (Cboe source)"
+QUOTA_RESET = 0.0  # epoch seconds when the exhausted quota renews
 QUOTA_OUT = ""  # set once the plan's monthly/daily quota is exhausted: later calls in this process fail without a request
 BASE = "https://api.eulerpool.com/api/1/market/options"
 SAMPLE_KEYS: dict = {}
@@ -17,27 +19,36 @@ def enabled():
     return bool(settings.eulerpool_key)
 
 
+def _quota_check(r):
+    """Monthly/daily quota exhausted -> remember it until the reset and stop (waiting cannot help; every call counts)."""
+    global QUOTA_OUT, QUOTA_RESET
+    if r.status_code != 429 or not (r.headers.get("x-ratelimit-window") in ("month", "day") or "quota" in r.text.lower()):
+        return
+    reset = r.headers.get("x-ratelimit-reset")
+    try:
+        QUOTA_RESET = float(reset) if reset else time.time() + 3600
+        when = datetime.fromtimestamp(QUOTA_RESET, tz=timezone.utc).strftime("%d %b %Y")
+    except ValueError:
+        QUOTA_RESET, when = time.time() + 3600, "next period"
+    QUOTA_OUT = (f"Eulerpool {r.headers.get('x-ratelimit-window') or 'plan'} quota used up "
+                 f"({r.headers.get('x-ratelimit-limit') or '?'} requests); resets {when}")
+    raise ProviderError(QUOTA_OUT)
+
+
 async def _get(path, params=None):
     global QUOTA_OUT
     if not enabled():
         raise ProviderError("EULERPOOL_API_KEY not set")
-    if QUOTA_OUT:
+    if QUOTA_OUT and time.time() < QUOTA_RESET:
         raise ProviderError(QUOTA_OUT)
+    QUOTA_OUT = ""
     params = dict(params or {})
     r = await client().get(BASE + path, params=params, headers={"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"})
     if r.status_code in (401, 403):  # older Eulerpool API versions take the key as ?token=
         r = await client().get(BASE + path, params=dict(params, token=settings.eulerpool_key), headers={"Accept": "application/json"})
     if r.status_code in (401, 403):
         raise ProviderError(f"Eulerpool rejected the key (HTTP {r.status_code})")
-    if r.status_code == 429 and (r.headers.get("x-ratelimit-window") in ("month", "day") or "quota" in r.text.lower()):
-        reset = r.headers.get("x-ratelimit-reset")
-        try:
-            when = datetime.fromtimestamp(int(reset), tz=timezone.utc).strftime("%d %b %Y") if reset else "next period"
-        except ValueError:
-            when = "next period"
-        QUOTA_OUT = (f"Eulerpool {r.headers.get('x-ratelimit-window') or 'plan'} quota used up "
-                     f"({r.headers.get('x-ratelimit-limit') or '?'} requests); resets {when}")
-        raise ProviderError(QUOTA_OUT)  # no retries: waiting cannot help, and every call counts
+    _quota_check(r)
     if r.status_code == 429:  # short burst limit: wait as told (capped), then try twice more
         import asyncio
         for attempt in range(2):
@@ -47,6 +58,7 @@ async def _get(path, params=None):
                 wait = 5.0 * (attempt + 1)
             await asyncio.sleep(wait)
             r = await client().get(BASE + path, params=params, headers={"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"})
+            _quota_check(r)
             if r.status_code != 429:
                 break
     if r.status_code == 429:
@@ -118,7 +130,13 @@ def _still_current(c, now=None):
         return False
     now = now or datetime.now(timezone.utc)
     if c.get("snapshot") == "end-of-day":
-        return fetched >= _last_close_ready(now)
+        ready = _last_close_ready(now)
+        if fetched < ready:
+            return False
+        as_of = str(c.get("as_of") or "")[:10]
+        if as_of and as_of < ready.date().isoformat():  # Eulerpool hadn't published that close yet: one retry after 3 h
+            return (now - fetched).total_seconds() < 3 * 3600
+        return True
     return (now - fetched).total_seconds() < INTRADAY_REUSE_H * 3600
 
 

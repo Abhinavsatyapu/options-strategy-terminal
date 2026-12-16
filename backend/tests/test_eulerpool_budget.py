@@ -47,3 +47,10 @@ def test_monthly_quota_stops_further_calls(monkeypatch):
     with pytest.raises(ProviderError, match="quota used up"):
         asyncio.run(ep._get("/HOOD"))
     assert len(calls) == n  # no request once the quota is known to be gone
+
+
+def test_eod_chain_with_old_as_of_retried_after_3h():
+    # fetched after Wed's close-ready time but Eulerpool still served Tuesday's close
+    c = {"snapshot": "end-of-day", "fetched_at": "2026-12-16T22:30:00+00:00", "as_of": "2026-12-15T16:00:00-05:00"}
+    assert ep._still_current(c, _utc("2026-12-16T23:00:00"))       # within 3 h: reuse (protects the quota)
+    assert not ep._still_current(c, _utc("2026-12-17T02:00:00"))   # after 3 h: fetch again

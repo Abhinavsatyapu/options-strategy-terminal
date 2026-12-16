@@ -246,12 +246,13 @@ export default {
     const hour = new Date(event.scheduledTime).getUTCHours();
     const mode = hour === 21 ? "train" : "snapshot";
     if (!env.GH_DISPATCH_TOKEN) { console.log("CRON_SKIPPED no GH_DISPATCH_TOKEN"); return; }
-    const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${env.WORKFLOW}/dispatches`, {
+    let r;
+    try { r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${env.WORKFLOW}/dispatches`, {
       method: "POST",
       headers: { authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "osit-worker",
                  "x-github-api-version": "2022-11-28" },
       body: JSON.stringify({ ref: env.GITHUB_REF || "main", inputs: { mode, job: "{}" } }),
-    });
+    }); } catch (e) { console.log(`CRON_DISPATCH ${mode} network error ${e && e.message || e}`); return; }
     console.log(`CRON_DISPATCH ${mode} ${r.status}${r.ok ? "" : " " + (await r.text()).slice(0, 200)}`);
   },
 };

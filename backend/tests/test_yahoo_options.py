@@ -17,7 +17,8 @@ def _payload(ts):
                                "impliedVolatility": 0.6, "openInterest": 700, "volume": 40, "lastTradeDate": 1797799000, "contractSize": "REGULAR"}]}]}]}}
 
 
-def test_crumb_then_chain(monkeypatch):
+def test_crumb_then_chain(monkeypatch, tmp_path):
+    monkeypatch.setattr(yo, "_DIR", str(tmp_path))
     seen = []
 
     def handler(req):

@@ -10,7 +10,7 @@ Render suspended `osit-api` for billing on 2026-12-07. This setup runs everythin
 | Strategy engine, option chains, ML | GitHub Actions (`.github/workflows/cloudflare.yml`) | Runs the **unchanged** FastAPI app in-process (`backend/app/cfjob.py`). |
 
 Schedules (UTC, weekdays; started by the Worker's Cloudflare cron trigger, because GitHub's own schedule skipped or delayed runs by hours — GitHub keeps only a Saturday backup retrain): `snapshot` hourly at :17 from 14:17 to 20:17 (US session) → deploys the Worker with fresh
-results; `train` at 21:41 (03:11 IST) → strategy backtest + adoption, ML previous-vs-new benchmark on the liquid US
+results; `train` at 21:17 (02:47 IST) → strategy backtest + adoption, ML previous-vs-new benchmark on the liquid US
 universe, better model adopted. State (trained models, adopted variant) lives on the `cf-state` branch.
 
 A ticker or setting that is not in the snapshot: the Worker starts an `ondemand` run and the page waits (~1–2 min).

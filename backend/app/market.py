@@ -15,10 +15,12 @@ def _note(dataset, provider, ok, msg=None, realtime=None):
     STATUS.setdefault(dataset, {})[provider] = {"ok": ok, "message": msg, "realtime": realtime, "at": now_iso()}
 
 
-async def options_all(symbol: str) -> dict:
+async def options_all(symbol: str, skip: tuple = ()) -> dict:
     """Full chain from the first provider that returns real data."""
     errors = {}
     for name in settings.options_providers:
+        if name in skip:
+            continue
         try:
             if name == "alphavantage":
                 if not av.enabled():
@@ -116,11 +118,22 @@ async def expirations(symbol: str) -> dict:
 
 async def chain(symbol: str, expiry: str, spot: float, T: float) -> dict:
     c = await options_all(symbol)
-    if c.get("lazy"):
-        cc = await {"alpaca": alpaca, "marketdata": marketdata, "yahoo": yahoo_options}.get(c["lazy"], tradier).chain(symbol, expiry)
+    tried = ()
+    while c.get("lazy"):
+        try:
+            cc = await {"alpaca": alpaca, "marketdata": marketdata, "yahoo": yahoo_options}.get(c["lazy"], tradier).chain(symbol, expiry)
+        except ProviderError as e:  # e.g. Yahoo with the market closed and no saved session: try the next source
+            _note("options", c["lazy"], False, str(e))
+            tried += (c["lazy"],)
+            try:
+                c = await options_all(symbol, skip=tried)
+            except ProviderError:
+                raise e
+            continue
         quotes = [dict(q) for q in cc["quotes"]]
-        c = {**c, **{k: cc[k] for k in ("provider", "realtime", "delay_minutes", "fetched_at") if k in cc}}
-    else:
+        c = {**c, **{k: cc[k] for k in ("provider", "realtime", "delay_minutes", "fetched_at", "as_of", "saved_session") if k in cc}}
+        break
+    else:  # non-lazy source (whole chain already in hand)
         quotes = [dict(q) for q in c["quotes"] if q.get("expiry") == expiry]
     exps = c.get("expirations") or sorted({q["expiry"] for q in c["quotes"]})
     if expiry not in exps:
