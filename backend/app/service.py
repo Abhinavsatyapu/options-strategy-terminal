@@ -164,7 +164,8 @@ def _params(opts: dict, S: float, symbol: str | None = None) -> Params:
                   perp_fee_rate=float(opts.get("perp_fee_rate", 0.00045)),
                   mm_reserve=float(mm) if mm not in (None, "") else default_mm_reserve(S),
                   futures_leverage=float(opts.get("futures_leverage", 5)),
-                  hedge_factor=float(opts.get("hedge_factor") or ADOPTED["hedge_factor"]))
+                  hedge_factor=float(opts.get("hedge_factor") or ADOPTED["hedge_factor"]),
+                  hedge_balance="today" if str(opts.get("hedge_balance") or "").lower() == "today" else "expiry")
 
 
 def _window_loss(ev, S, em, k=2.0):

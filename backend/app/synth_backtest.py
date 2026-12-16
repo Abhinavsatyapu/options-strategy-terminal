@@ -10,7 +10,7 @@ not real fills. Results are labelled that way everywhere.
 Rules tested (per the user's spec):
   entry   last trading day of each week, at the close; expiry = last trading day of the following week (1-week)
   size    calls 3 lots (debit spread) / puts 6 lots (credit spread) -> bull form; C uses 4 / 6 (1.5x)
-  hedge   futures short; PDF qty = h x (down-today - up-today)/(up+down), h in HEDGE_LEVELS
+  hedge   futures short; PDF qty = h x (down - up)/(up+down) with option P&L at expiry (Params.hedge_balance), h in HEDGE_LEVELS
   exit    unwind everything when price touches the short call (upside target) or short put (downside target);
           a gap through the strike exits at the open; otherwise settle at the expiry close.
   costs   $0.65/contract per side, 0.045% perp fee per side, half-spread per leg per side. Funding/MM grid ignored.
@@ -88,7 +88,9 @@ def _hedge_qty(legs, S, T, p, h):
     sp = next(l for l in legs if l.kind == "P" and l.qty < 0).strike
     from .engine.portfolio import options_pnl
     upT, dnT = options_pnl(legs, sc, T, p), options_pnl(legs, sp, T, p)
-    raw = h * (dnT - upT) / ((sc - S) + (S - sp))
+    Tb = p.balance_T(T)  # same balance rule as the live generator (expiry by default)
+    upB, dnB = (upT, dnT) if Tb == T else (options_pnl(legs, sc, Tb, p), options_pnl(legs, sp, Tb, p))
+    raw = h * (dnB - upB) / ((sc - S) + (S - sp))
     step = 5 if abs(raw) >= 20 else 1
     return math.copysign(math.floor(abs(raw) / step + 1e-9) * step, raw), upT, dnT
 

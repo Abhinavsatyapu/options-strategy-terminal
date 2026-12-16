@@ -36,7 +36,7 @@ OSIT.pages.overview = {
         <div class="grid g3"><div class="metric"><span class="v">${p.records}</span><span class="k">rows transcribed from 78 pages</span></div>
         <div class="metric"><span class="v">${p.unique_closed}</span><span class="k">unique closed trades</span></div>
         <div class="metric"><span class="v">${p.bull_form} / ${p.bear_form}</span><span class="k">bull / bear form</span></div></div>
-        <p>Debit spread near the money, credit spread on the other side at twice the size, futures against the debit spread sized so today's P&amp;L is balanced at both targets.</p>
+        <p>Debit spread near the money, credit spread on the other side at twice the size, futures against the debit spread sized so the P&amp;L at expiry is about equal at both targets (upside and downside).</p>
         <p class="mut">${esc(p.caveat)}</p>`;
     } catch (e) { document.getElementById("ovPdf").innerHTML = errorBox(e); }
   },
@@ -132,6 +132,7 @@ OSIT.pages.strategy = {
         <div class="field"><label for="o_dir">Direction</label><select id="o_dir">${["auto", "bull", "bear"].map(d => `<option ${o.direction === d ? "selected" : ""} value="${d}">${{ auto: "Best of both", bull: "Bull form", bear: "Bear form" }[d]}</option>`).join("")}</select></div>
         <div class="field"><label for="o_n">Debit contracts</label><input id="o_n" type="number" min="1" placeholder="auto" value="${o.debit_contracts ?? ""}"></div>
         <div class="field"><label for="o_cd">Downside (credit side) distance</label><select id="o_cd">${[["match", "Same as upside"], ["wide", "Wide — 90% of upside"], ["pdf", "PDF (closer, as traded)"]].map(([v, t]) => `<option ${(o.credit_distance || "match") === v ? "selected" : ""} value="${v}">${t}</option>`).join("")}</select></div>
+        <div class="field"><label for="o_hb">Balance futures so P&amp;L is equal</label><select id="o_hb">${[["expiry", "At expiry (up ≈ down)"], ["today", "Today (as in the PDF)"]].map(([v, t]) => `<option ${(o.hedge_balance || "expiry") === v ? "selected" : ""} value="${v}">${t}</option>`).join("")}</select></div>
         <div class="field"><label for="o_mm">MM loss reserve ($)</label><input id="o_mm" type="number" step="10" placeholder="auto by price" value="${o.mm_reserve ?? ""}"></div>
         <div class="field"><label for="o_lev">Futures leverage</label><input id="o_lev" type="number" min="1" max="50" value="${o.futures_leverage ?? 5}"></div>
         <div class="field"><label for="o_com">Commission / contract</label><input id="o_com" type="number" step="0.05" value="${o.commission ?? 0.65}"></div>
@@ -140,7 +141,7 @@ OSIT.pages.strategy = {
       </div></div><div id="rep" style="margin-top:14px"></div>`;
     const read = () => {
       const g = id => document.getElementById(id).value;
-      Object.assign(o, { capital: g("o_cap") ? +g("o_cap") : null, direction: g("o_dir"), credit_distance: g("o_cd"), debit_contracts: g("o_n") ? +g("o_n") : null,
+      Object.assign(o, { capital: g("o_cap") ? +g("o_cap") : null, direction: g("o_dir"), credit_distance: g("o_cd"), hedge_balance: g("o_hb") || "expiry", debit_contracts: g("o_n") ? +g("o_n") : null,
         mm_reserve: g("o_mm") === "" ? null : +g("o_mm"), futures_leverage: +g("o_lev"), commission: +g("o_com"),
         perp_fee_rate: +g("o_fee"), auto: document.getElementById("o_auto").checked });
       saveOpts();

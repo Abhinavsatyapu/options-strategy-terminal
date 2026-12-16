@@ -58,11 +58,24 @@ def test_generator_obeys_pdf_rules(S,iv,dte,step):
     assert (h.qty<0)==(debit_kind=="C")                     # futures opposite debit spread
     t=ev["targets"]
     assert min(t["est_up_net_expiry"]-t["mm_reserve"],t["est_down_net_expiry"]-t["mm_reserve"])>0
-    # today nets roughly balanced
-    assert abs(t["est_up_net_today"]-t["est_down_net_today"]) < 0.5*max(abs(t["est_up_net_expiry"]),abs(t["est_down_net_expiry"]))
+    # default rule: net P&L at the two targets roughly balanced AT EXPIRY (user's aim)
+    # (not exact: the adopted 96% hedge factor and rounding futures to 5 shares leave a small gap)
+    assert abs(t["est_up_net_expiry"]-t["est_down_net_expiry"]) < 0.35*max(abs(t["est_up_net_expiry"]),abs(t["est_down_net_expiry"]))
     # hedge report arithmetic
     assert hr["net_delta"]==pytest.approx(hr["options_delta"]+h.qty)
     assert ev["max"]["unbounded_loss_upside"] == (debit_kind=="C" or sum(l.qty for l in legs if l.kind=="C")+h.qty<0)
+
+
+@pytest.mark.parametrize("S,iv,dte,step",[(100,0.6,4,1),(240,0.8,7,2.5),(500,0.45,9,5),(25,0.9,3,0.5),(180,0.35,14,2.5)])
+def test_generator_today_rule_as_in_pdf(S,iv,dte,step):
+    T=dte/365; qs=synth_chain(S,iv,T,step)
+    p=Params(capital=15000, hedge_balance="today")
+    c,err=S_.enumerate_candidates(qs,S,T,p)
+    assert c, err
+    best=c[0]; n=S_.size_candidate(best,S,p)
+    legs,h,hr,ev=S_.finalize(best,n,S,T,p,None,S)
+    t=ev["targets"]
+    assert abs(t["est_up_net_today"]-t["est_down_net_today"]) < 0.5*max(abs(t["est_up_net_expiry"]),abs(t["est_down_net_expiry"]))
 
 def test_manage_actions():
     from app import decision as D
@@ -86,7 +99,7 @@ def test_engine_reproduces_pdf_hood_page72_exactly():
     S,T=114.10,8/365; iv=bs.implied_vol("C",3.6,S,115,T)
     ref=P.reference("HOOD"); rm=ref["metrics"]; em=iv*math.sqrt(T)
     win={"up":(0.5*em,1.25*em),"down":(0.5*em,1.25*em),"up_mid":rm["up_sigma"]["median"]*em,"down_mid":rm["down_sigma"]["median"]*em}
-    pp=Params(capital=18800); qs=synth_chain(S,iv,T,1.0,skew=0.15)
+    pp=Params(capital=18800, hedge_balance="today"); qs=synth_chain(S,iv,T,1.0,skew=0.15)  # the PDF balanced today's P&L
     c,_=S_.enumerate_candidates(qs,S,T,pp,"BULL",bands=win,ref=ref)
     n=S_.size_candidate(c[0],S,pp); legs,h,hr,ev=S_.finalize(c[0],n,S,T,pp,None,S)
     got=sorted((l.kind,l.strike,int(l.qty)) for l in legs)
