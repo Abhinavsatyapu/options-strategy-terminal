@@ -53,3 +53,7 @@ The API stays closed (HTTP 503) until `APP_PASSWORD` is set — it is never left
   `GH_DISPATCH_TOKEN` secret is set but lacks permission. Make a new fine-grained token (only this repository,
   *Actions: Read and write*), replace the repository secret, then run the *cloudflare* workflow once (mode `snapshot`)
   so the new token reaches the Worker. HTTP 401 = the token expired. Watchlist tickers keep working meanwhile.
+* **"Eulerpool month quota used up … resets 01 Jan"**: the free Eulerpool plan allows about 1,000 calls a month. Its data is
+  an end-of-day snapshot, so each ticker's chain is fetched once per trading day (after 17:00 ET) and reused from the
+  Actions cache until then; once the quota is gone, runs stop calling it until the reset. For live or unlimited chains add
+  `MARKETDATA_TOKEN` (paid Trader plan = real-time), a premium `ALPHAVANTAGE_API_KEY`, or `TRADIER_TOKEN`.

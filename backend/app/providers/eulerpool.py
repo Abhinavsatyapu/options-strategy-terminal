@@ -8,6 +8,7 @@ from .base import client, CACHE, ProviderError, fnum, mk_quote, now_iso, parse_o
 from ..config import settings
 
 NAME = "Eulerpool (Cboe source)"
+QUOTA_OUT = ""  # set once the plan's monthly/daily quota is exhausted: later calls in this process fail without a request
 BASE = "https://api.eulerpool.com/api/1/market/options"
 SAMPLE_KEYS: dict = {}
 
@@ -17,15 +18,27 @@ def enabled():
 
 
 async def _get(path, params=None):
+    global QUOTA_OUT
     if not enabled():
         raise ProviderError("EULERPOOL_API_KEY not set")
+    if QUOTA_OUT:
+        raise ProviderError(QUOTA_OUT)
     params = dict(params or {})
     r = await client().get(BASE + path, params=params, headers={"Authorization": f"Bearer {settings.eulerpool_key}", "Accept": "application/json"})
     if r.status_code in (401, 403):  # older Eulerpool API versions take the key as ?token=
         r = await client().get(BASE + path, params=dict(params, token=settings.eulerpool_key), headers={"Accept": "application/json"})
     if r.status_code in (401, 403):
         raise ProviderError(f"Eulerpool rejected the key (HTTP {r.status_code})")
-    if r.status_code == 429:  # burst limit: wait as told (capped), then try twice more
+    if r.status_code == 429 and (r.headers.get("x-ratelimit-window") in ("month", "day") or "quota" in r.text.lower()):
+        reset = r.headers.get("x-ratelimit-reset")
+        try:
+            when = datetime.fromtimestamp(int(reset), tz=timezone.utc).strftime("%d %b %Y") if reset else "next period"
+        except ValueError:
+            when = "next period"
+        QUOTA_OUT = (f"Eulerpool {r.headers.get('x-ratelimit-window') or 'plan'} quota used up "
+                     f"({r.headers.get('x-ratelimit-limit') or '?'} requests); resets {when}")
+        raise ProviderError(QUOTA_OUT)  # no retries: waiting cannot help, and every call counts
+    if r.status_code == 429:  # short burst limit: wait as told (capped), then try twice more
         import asyncio
         for attempt in range(2):
             try:
@@ -81,6 +94,32 @@ def _load(symbol):
 
 from zoneinfo import ZoneInfo
 ET = ZoneInfo("America/New_York")
+_DIR = _os.environ.get("EULERPOOL_CACHE_DIR", _DIR)
+INTRADAY_REUSE_H = float(_os.environ.get("EULERPOOL_INTRADAY_REUSE_HOURS", "3"))
+
+
+def _last_close_ready(now=None):
+    """Most recent weekday 17:00 ET (an hour after the close, when end-of-day data should be published)."""
+    from datetime import timedelta
+    t = (now or datetime.now(timezone.utc)).astimezone(ET)
+    c = t.replace(hour=17, minute=0, second=0, microsecond=0)
+    if t < c:
+        c -= timedelta(days=1)
+    while c.weekday() >= 5:
+        c -= timedelta(days=1)
+    return c
+
+
+def _still_current(c, now=None):
+    """True when a saved chain is as new as anything Eulerpool could return now."""
+    try:
+        fetched = datetime.fromisoformat(str(c.get("fetched_at")).replace("Z", "+00:00"))
+    except Exception:  # noqa: BLE001
+        return False
+    now = now or datetime.now(timezone.utc)
+    if c.get("snapshot") == "end-of-day":
+        return fetched >= _last_close_ready(now)
+    return (now - fetched).total_seconds() < INTRADAY_REUSE_H * 3600
 
 
 def _snapshot_time(v):
@@ -170,15 +209,17 @@ async def options_all(symbol: str) -> dict:
                 "quotes": quotes, "spot": fnum(j.get("underlyingPrice") or j.get("underlying_price") or j.get("price")),
                 "sample_keys": dict(SAMPLE_KEYS)}
     async def fetch_or_saved():
+        old = _load(symbol.upper())
+        if old and _still_current(old):  # free plan = end-of-day data and ~1,000 calls/month: reuse until a newer close exists
+            return dict(old, reused=True)
         try:
             c = await fetch()
             _save(symbol.upper(), c)
             return c
         except ProviderError as e:
-            old = _load(symbol.upper())
             if not old:
                 raise
-            return dict(old, provider=f"{NAME} — saved snapshot from {str(old.get('as_of') or '')[:10]} (Eulerpool down)",
+            return dict(old, provider=f"{NAME} — saved snapshot from {str(old.get('as_of') or '')[:10]} (Eulerpool unavailable)",
                         outage=str(e), fetched_at=now_iso())
     return await CACHE.get(("ep_all", symbol), max(settings.delayed_ttl, 60), fetch_or_saved)
 

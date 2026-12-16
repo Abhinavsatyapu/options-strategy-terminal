@@ -33,6 +33,7 @@ env:
   TRADIER_SANDBOX: "true"
   EULERPOOL_API_KEY: ${{ secrets.EULERPOOL_API_KEY }}
   FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+  EULERPOOL_CACHE_DIR: /home/runner/eulerpool-cache   # kept between runs (actions/cache): free plan = ~1,000 calls/month
 
 jobs:
   plan:
@@ -98,8 +99,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
       - run: pip install -r backend/requirements.txt
+      - name: Restore saved Eulerpool chains
+        uses: actions/cache/restore@v4
+        with: { path: /home/runner/eulerpool-cache, key: "eulerpool-${{ github.run_id }}-${{ github.job }}", restore-keys: "eulerpool-" }
       - name: Build snapshots with the unchanged Python API
         run: cd backend && python -m app.cfjob snapshot --state ../state --out ../dist
+      - name: Keep Eulerpool chains for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with: { path: /home/runner/eulerpool-cache, key: "eulerpool-${{ github.run_id }}-${{ github.job }}" }
       - name: Add the dashboard
         run: |
           cp -r frontend/. dist/
@@ -131,9 +139,16 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
       - run: pip install -r backend/requirements.txt
+      - name: Restore saved Eulerpool chains
+        uses: actions/cache/restore@v4
+        with: { path: /home/runner/eulerpool-cache, key: "eulerpool-${{ github.run_id }}-${{ github.job }}", restore-keys: "eulerpool-" }
       - name: Compute and store in Workers KV
         env: { JOB: "${{ github.event.inputs.job }}" }
         run: cd backend && python -m app.cfjob ondemand --state ../state --job "$JOB"
+      - name: Keep Eulerpool chains for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with: { path: /home/runner/eulerpool-cache, key: "eulerpool-${{ github.run_id }}-${{ github.job }}" }
       - name: Mark the job failed (so the page stops waiting)
         if: failure()
         env: { JOB: "${{ github.event.inputs.job }}" }
