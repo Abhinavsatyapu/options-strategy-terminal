@@ -22,5 +22,7 @@
     "WORKFLOW": "cloudflare.yml",
     "GITHUB_REF": "main"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Starts the GitHub job on time (see scheduled() in src/worker.js): hourly 14:17-20:17 UTC, 21:17 UTC = retrain.
+  "triggers": { "crons": ["17 14-21 * * MON-FRI"] }
 }

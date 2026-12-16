@@ -7,9 +7,11 @@
 #   TRADIER_TOKEN, EULERPOOL_API_KEY, FINNHUB_API_KEY. Optional variable: OSIT_WATCHLIST (comma-separated tickers).
 name: cloudflare
 on:
+  # Scheduling is done by the Cloudflare Worker's cron trigger (cloudflare/wrangler.jsonc), which dispatches this
+  # workflow on time: hourly snapshot 14:17-20:17 UTC Mon-Fri, train + model adoption at 21:17 UTC. GitHub's own
+  # schedule skipped or delayed runs by hours. A weekly GitHub backup keeps training alive if the dispatch token lapses.
   schedule:
-    - cron: "41 21 * * 1-5"      # train: 21:41 UTC, after the US close (03:11 IST)
-    - cron: "17 14-20 * * 1-5"   # snapshot: hourly through the US session
+    - cron: "41 22 * * 6"        # backup: Saturday retrain
   workflow_dispatch:
     inputs:
       mode: { description: "train | snapshot | ondemand", default: "snapshot", required: true }
@@ -55,7 +57,7 @@ jobs:
           fi
           mode="$INPUT"
           if [ "$EVENT" = "schedule" ]; then
-            if [ "$SCHED" = "41 21 * * 1-5" ]; then mode=train; else mode=snapshot; fi
+            mode=train  # only the weekly backup is scheduled here
           fi
           [ -z "$mode" ] && mode=snapshot
           need=false

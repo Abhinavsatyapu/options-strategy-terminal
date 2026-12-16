@@ -240,4 +240,18 @@ export default {
     }
     return env.ASSETS.fetch(req);
   },
+  // Cloudflare cron (wrangler.jsonc) starts the GitHub job on time: GitHub's own schedule fires late or not at all.
+  // 14:17-20:17 UTC Mon-Fri = hourly snapshot in the US session; 21:17 UTC = after the close: retrain + model adoption.
+  async scheduled(event, env, ctx) {
+    const hour = new Date(event.scheduledTime).getUTCHours();
+    const mode = hour === 21 ? "train" : "snapshot";
+    if (!env.GH_DISPATCH_TOKEN) { console.log("CRON_SKIPPED no GH_DISPATCH_TOKEN"); return; }
+    const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${env.WORKFLOW}/dispatches`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "osit-worker",
+                 "x-github-api-version": "2022-11-28" },
+      body: JSON.stringify({ ref: env.GITHUB_REF || "main", inputs: { mode, job: "{}" } }),
+    });
+    console.log(`CRON_DISPATCH ${mode} ${r.status}${r.ok ? "" : " " + (await r.text()).slice(0, 200)}`);
+  },
 };

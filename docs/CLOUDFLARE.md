@@ -9,7 +9,7 @@ Render suspended `osit-api` for billing on 2026-12-07. This setup runs everythin
 | On-demand results | Workers KV `osit-terminal-results` (`405a9a3c…`) | Results for tickers/settings not in the hourly snapshot; expire after 30 min. |
 | Strategy engine, option chains, ML | GitHub Actions (`.github/workflows/cloudflare.yml`) | Runs the **unchanged** FastAPI app in-process (`backend/app/cfjob.py`). |
 
-Schedules (UTC, weekdays): `snapshot` hourly at :17 from 14:17 to 20:17 (US session) → deploys the Worker with fresh
+Schedules (UTC, weekdays; started by the Worker's Cloudflare cron trigger, because GitHub's own schedule skipped or delayed runs by hours — GitHub keeps only a Saturday backup retrain): `snapshot` hourly at :17 from 14:17 to 20:17 (US session) → deploys the Worker with fresh
 results; `train` at 21:41 (03:11 IST) → strategy backtest + adoption, ML previous-vs-new benchmark on the liquid US
 universe, better model adopted. State (trained models, adopted variant) lives on the `cf-state` branch.
 
