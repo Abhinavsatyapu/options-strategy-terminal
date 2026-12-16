@@ -18,13 +18,42 @@ def lot_step(instrument: dict | None) -> float:
     return float(instrument.get("lot_step") or 1.0) * float(instrument.get("unit_shares") or 1.0)
 
 
+def choose_futures(upT: float, dnT: float, upE: float, dnE: float, up: float, dn: float, p: Params) -> float:
+    """Futures per the balance rule (signed shares; hedge factor applied). upT/dnT = option P&L at the targets today,
+    upE/dnE = at expiry; up/dn = distances to the targets."""
+    tot = up + dn
+    if tot <= 0:
+        return 0.0
+    h = p.hedge_factor
+    F_T, F_E = h * (dnT - upT) / tot, h * (dnE - upE) / tot
+    if p.hedge_balance == "today":
+        return F_T
+    if p.hedge_balance == "expiry_exact":
+        return F_E
+
+    def gap(F):
+        a, b = upE + F * up, dnE - F * dn
+        return abs(a - b) / max(abs(a), abs(b), 1e-9)
+    tol = max(gap(F_E), p.expiry_tolerance)
+    best = F_E  # min(today up, today down) rises steadily from F_E toward F_T: go as far as the expiry tolerance allows
+    for i in range(1, 41):
+        F = F_E + (F_T - F_E) * i / 40
+        if gap(F) > tol + 1e-9:
+            break
+        best = F
+    return best
+
+
 def pdf_balance_qty(legs: list[Leg], S: float, up_t: float, dn_t: float, T: float, p: Params) -> dict:
     up, dn = up_t - S, S - dn_t
-    Tb = p.balance_T(T)
-    upT, dnT = options_pnl(legs, up_t, Tb, p), options_pnl(legs, dn_t, Tb, p)
-    raw = (dnT - upT) / (up + dn) if (up + dn) > 0 else 0.0
+    upT, dnT = options_pnl(legs, up_t, T, p), options_pnl(legs, dn_t, T, p)
+    upE, dnE = options_pnl(legs, up_t, 0, p), options_pnl(legs, dn_t, 0, p)
+    F = choose_futures(upT, dnT, upE, dnE, up, dn, p)
     return {"up_distance": up, "down_distance": dn, "up_option_today": upT, "down_option_today": dnT,
-            "balanced_at": p.hedge_balance, "balance_qty": raw, "factor": p.hedge_factor, "pdf_qty": raw * p.hedge_factor}
+            "up_option_expiry": upE, "down_option_expiry": dnE,
+            "net_up_today": upT + F * up, "net_down_today": dnT - F * dn, "net_up_expiry": upE + F * up, "net_down_expiry": dnE - F * dn,
+            "balanced_at": p.hedge_balance, "balance_qty": F / p.hedge_factor if p.hedge_factor else F,
+            "factor": p.hedge_factor, "pdf_qty": F}
 
 
 def hedge_report(legs: list[Leg], S: float, T: float, p: Params, up_t: float, dn_t: float,
@@ -50,7 +79,10 @@ def hedge_report(legs: list[Leg], S: float, T: float, p: Params, up_t: float, dn
     bal = pdf_balance_qty(legs, S, up_t, dn_t, T, p)
     delta_neutral = -total_delta
     steps.append({"step": 4, "title": "Required futures quantity",
-                  "pdf_rule": {"formula": f"{p.hedge_factor:.2f} × (DownOptionPnL_{p.hedge_balance} − UpOptionPnL_{p.hedge_balance}) / (UpDistance + DownDistance)",
+                  "pdf_rule": {"formula": ("expiry P&L at the two targets within "
+                                           f"{p.expiry_tolerance:.0%} of each other, moved toward today's balance as far as that allows (× {p.hedge_factor:.2f})"
+                                           if p.hedge_balance == "expiry" else
+                                           f"{p.hedge_factor:.2f} × (DownOptionPnL_{p.hedge_balance} − UpOptionPnL_{p.hedge_balance}) / (UpDistance + DownDistance)"),
                                "inputs": bal, "value": bal["pdf_qty"]},
                   "delta_neutral": {"formula": "−(total options delta)", "value": delta_neutral},
                   "selected": method})

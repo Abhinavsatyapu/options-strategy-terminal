@@ -42,7 +42,8 @@ def score_unit(legs, S, T, p: Params, notional_hint=None):
         return None
     upT, dnT = options_pnl(legs, up_t, T, p), options_pnl(legs, dn_t, T, p)
     upE, dnE = options_pnl(legs, up_t, 0, p), options_pnl(legs, dn_t, 0, p)
-    F = p.hedge_factor * ((dnE - upE) if p.hedge_balance == "expiry" else (dnT - upT)) / (up + dn)
+    from .hedge import choose_futures
+    F = choose_futures(upT, dnT, upE, dnE, up, dn, p)
     eUE, eDE = upE + F * up, dnE - F * dn
     eUT, eDT = upT + F * up, dnT - F * dn
     worst = min(eUE, eDE)
@@ -62,10 +63,15 @@ def score_unit(legs, S, T, p: Params, notional_hint=None):
     imbalance = abs(eUE - eDE) / max(abs(eUE) + abs(eDE), 1e-9)
     today_gap = abs(eUT - eDT) / max(abs(eUE) + abs(eDE), 1e-9)
     score = edge / notional * 100 - 0.25 * imbalance - 0.25 * today_gap - 0.5 * fin_pen
+    today_floor = min(eUT, eDT) - 2 * slip - comm  # worst P&L if a target is hit TODAY, after costs
+    today_ok = today_floor >= -0.05 * max(worst, 1e-9)  # ~0 or better
     return {"F_unit": F, "up_t": up_t, "dn_t": dn_t, "up": up, "dn": dn, "upT": upT, "dnT": dnT, "upE": upE, "dnE": dnE,
             "eUE": eUE, "eDE": eDE, "eUT": eUT, "eDT": eDT, "worst": worst, "edge_after_costs": edge,
             "slippage_rt": 2 * slip, "commissions_rt": comm, "notional": notional, "net_premium": net_prem, "credit_finances_debit": fin,
-            "imbalance": imbalance, "today_gap": today_gap, "score": score}
+            "imbalance": imbalance, "today_gap": today_gap, "today_floor": today_floor, "today_ok": today_ok, "score": score}
+
+
+TODAY_WEIGHT = 6.0  # weight of (worst P&L if a target is hit today, after costs) / (worst expiry P&L) in the ranking
 
 
 def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, direction: str = "auto",
@@ -127,6 +133,8 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
                             sc["distance_penalty"] = round(pen, 4)
                             sc["dist_pct"] = {"debit_side": round(dd, 4), "credit_side": round(cd, 4)}
                             sc["score"] -= dist_weight * pen
+                        if sc and p.hedge_balance != "today":  # prefer structures that lose least if a target is hit TODAY
+                            sc["score"] += TODAY_WEIGHT * sc["today_floor"] / max(sc["worst"], 1e-9)
                         if sc and sc["worst"] > 0:
                             out.append({"direction": d, "legs": legs, "metrics": sc})
     lo_f, hi_f = PDF["credit_finances_debit"]["value"]
@@ -136,6 +144,7 @@ def enumerate_candidates(quotes: list[dict], S: float, T: float, p: Params, dire
         c["metrics"]["theta_unit"] = th
         c["metrics"]["theta_positive"] = th > 0
     # Sheet rules first: collects time decay (65/73 rows; the rest are typo rows), credit finances the debit; then profile match
+    # then: a target hit TODAY should not lose (user's aim, 16 Dec 2026) unless the PDF's "today" rule is selected
     out.sort(key=lambda c: (not c["metrics"]["theta_positive"], not c["metrics"]["pdf_financing_ok"], -c["metrics"]["score"]))
     return out, None
 

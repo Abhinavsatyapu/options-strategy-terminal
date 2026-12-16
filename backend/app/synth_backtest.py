@@ -88,9 +88,10 @@ def _hedge_qty(legs, S, T, p, h):
     sp = next(l for l in legs if l.kind == "P" and l.qty < 0).strike
     from .engine.portfolio import options_pnl
     upT, dnT = options_pnl(legs, sc, T, p), options_pnl(legs, sp, T, p)
-    Tb = p.balance_T(T)  # same balance rule as the live generator (expiry by default)
-    upB, dnB = (upT, dnT) if Tb == T else (options_pnl(legs, sc, Tb, p), options_pnl(legs, sp, Tb, p))
-    raw = h * (dnB - upB) / ((sc - S) + (S - sp))
+    from .engine.hedge import choose_futures  # same balance rule as the live generator
+    from dataclasses import replace as _rp
+    upE, dnE = options_pnl(legs, sc, 0, p), options_pnl(legs, sp, 0, p)
+    raw = choose_futures(upT, dnT, upE, dnE, sc - S, S - sp, _rp(p, hedge_factor=h))
     step = 5 if abs(raw) >= 20 else 1
     return math.copysign(math.floor(abs(raw) / step + 1e-9) * step, raw), upT, dnT
 

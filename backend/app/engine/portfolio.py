@@ -49,8 +49,11 @@ class Params:
     futures_leverage: float = 5.0
     capital: float = 15000.0
     hedge_factor: float = 0.95          # PDF value; the live generator uses the backtest-adopted value (service.ADOPTED)
-    hedge_balance: str = "expiry"       # futures sized so P&L at the two targets is equal AT EXPIRY (user's aim, 16 Dec 2026);
-                                        # "today" = the earlier rule (equal P&L at the targets with today's time value)
+    hedge_balance: str = "expiry"       # "expiry" (default, user's aim 16 Dec 2026): P&L at the two targets about equal AT
+                                        # EXPIRY (within expiry_tolerance), and within that the futures are moved toward
+                                        # today's balance so a target hit TODAY loses as little as possible;
+                                        # "expiry_exact" = exactly equal at expiry; "today" = the PDF's rule (equal today)
+    expiry_tolerance: float = 0.15      # allowed up/down gap at expiry, as a fraction of the larger side
 
     def balance_T(self, T: float) -> float:
         return 0.0 if self.hedge_balance == "expiry" else T
